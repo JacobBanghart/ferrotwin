@@ -46,20 +46,15 @@ jobs:
       group: ios-${{ github.ref }}-${{ matrix.app }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         # Not driver and voice: Android-only apps (scripts/verify ios skips them too).
         app: [biglist, capabilities, feed, gallery, navigation, notes, starter]
-        # The flows that pass on the iOS simulator; an app not listed runs all of its own. The rest
-        # are open issues (capabilities #60, gallery #58, notes #57); background-*.yaml and
-        # web-view*.yaml are driven by adb (Android only).
+        # An app's flows to run on the iOS simulator; an app not listed runs all of its own but
+        # background-*.yaml and web-view*.yaml (driven by adb, Android only). notes' wait for #57.
         include:
-          - app: capabilities
-            flows: contacts haptics-analytics location-denied photos
-          - app: gallery
-            flows: rows stacks
           - app: notes
             flows: none
     env:
@@ -109,7 +104,7 @@ jobs:
       # Its own timeout, under the job's: a step that runs out fails, and the output still uploads.
       - name: Flows on the simulator
         if: matrix.flows != 'none' && hashFiles(format('{0}/flows/*.yaml', env.APP)) != ''
-        timeout-minutes: 40
+        timeout-minutes: 60
         env: { MISE_DISABLE_TOOLS: "android-sdk,cargo:cargo-ndk" }
         run: scripts/ios-flows "$APP" ${{ matrix.flows }}
       # Always: a flow that passed on retry left its first attempt's output there too.

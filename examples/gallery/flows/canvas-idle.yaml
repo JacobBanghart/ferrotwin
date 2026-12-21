@@ -1,6 +1,8 @@
 # The gallery goes idle with its animated canvases out of sight, so uiautomator (and Maestro) can
 # read it: a canvas scrolled away stops drawing rather than blocking the UI thread on frames no one
 # takes. Then it draws again once it's back.
+# Scrolls wait up to 3 min: on the iOS simulator each look at this long page takes seconds, and
+# the canvases are 7 or 8 swipes down.
 appId: dev.ferrotwin.gallery
 ---
 - launchApp:
@@ -10,9 +12,11 @@ appId: dev.ferrotwin.gallery
     element:
       id: gallery-canvas
     direction: DOWN
+    timeout: 180000
 - assertVisible:
     id: gallery-canvas
 - scrollUntilVisible:
     element: "Literal"
     direction: UP
+    timeout: 180000
 - assertVisible: "Literal"

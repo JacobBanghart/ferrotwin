@@ -1,5 +1,6 @@
 # One Modal at a time, and its Close closes it: with the toggle off the gallery's modal, with it
 # on the one under the `if` (two at once put the second over the first's Close).
+# Scrolls wait up to 150 s: on the iOS simulator each look at this long page takes seconds.
 appId: dev.ferrotwin.gallery
 ---
 - launchApp:
@@ -7,6 +8,7 @@ appId: dev.ferrotwin.gallery
 - scrollUntilVisible:
     element:
       id: gallery-button
+    timeout: 150000
 - tapOn:
     id: gallery-button
 - assertVisible:
@@ -20,11 +22,13 @@ appId: dev.ferrotwin.gallery
     element:
       id: gallery-toggle
     direction: UP
+    timeout: 90000
 - tapOn:
     id: gallery-toggle
 - scrollUntilVisible:
     element:
       id: gallery-button
+    timeout: 150000
 - tapOn:
     id: gallery-button
 - assertVisible: "Shown under an if"

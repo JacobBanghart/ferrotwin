@@ -1,6 +1,8 @@
 # Location from Rust (ferrotwin-location): "Where am I?" asks while-using first (the system's
 # prompt, only because the app asked), then one fix of the location Maestro set. "Follow" holds
 # a watch: two more locations, and the count goes up; "Stop" drops it.
+# Scrolls wait up to 60 s: on the iOS simulator each look at this screen (a web view on it)
+# takes seconds.
 appId: dev.ferrotwin.capabilities
 ---
 - launchApp:
@@ -14,6 +16,7 @@ appId: dev.ferrotwin.capabilities
 - scrollUntilVisible:
     element:
       id: location-current
+    timeout: 60000
 - assertVisible:
     id: location-permission
     text: 'Location: NotAsked'
@@ -55,6 +58,11 @@ appId: dev.ferrotwin.capabilities
       id: location-fix
       text: '37\.4400, -122\.1000.*'
     timeout: 30000
+# Below the screen's bottom on an iPhone.
+- scrollUntilVisible:
+    element:
+      id: location-count
+    timeout: 60000
 - assertVisible:
     id: location-count
     text: '([2-9]|[1-9][0-9]+) fixes'
