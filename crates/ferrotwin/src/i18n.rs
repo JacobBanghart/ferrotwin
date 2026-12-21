@@ -80,9 +80,14 @@ impl Catalog {
         let built: Vec<Locale> = locales
             .iter()
             .map(|(tag, entries)| {
-                let (mut text, mut text_ends) = (String::new(), Vec::new());
+                // A key's first entry wins.
+                let mut found: HashMap<&str, &str> = HashMap::with_capacity(entries.len());
+                for (k, t) in entries.iter() {
+                    found.entry(k).or_insert(t);
+                }
+                let (mut text, mut text_ends) = (String::new(), Vec::with_capacity(keys.len()));
                 for key in &keys {
-                    text.push_str(entries.iter().find(|(k, _)| k == key).map_or("", |(_, t)| t));
+                    text.push_str(found.get(key).copied().unwrap_or(""));
                     text_ends.push(text.len() as u32);
                 }
                 Locale { tag: leak(tag.to_string()), text: leak(text), ends: Box::leak(text_ends.into_boxed_slice()) }

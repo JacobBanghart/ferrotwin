@@ -157,3 +157,40 @@ fn arguments_show_as_words() {
     assert_eq!(plural_category("pl", 3.0), "few");
     assert_eq!(plural_category("zz", 1.0), "other", "a language CLDR doesn't know");
 }
+
+/// A catalog of thousands of keys: sorted, a locale's gaps empty, each text with its key, and a
+/// key's first entry kept (an empty one too). Not timed: the per-key scan it replaced (#53) took
+/// about 0.24 s on these in a debug build, the whole test about 0.03 s.
+#[test]
+fn a_big_catalog_builds() {
+    const KEYS: usize = 4000;
+    let key = |i: usize| format!("big:k{i:05}");
+    // Unsorted on purpose: build sorts the keys, not the entries.
+    let en: Vec<(String, String)> = (0..KEYS).rev().map(|i| (key(i), format!("en {i}"))).collect();
+    let de: Vec<(String, String)> = (0..KEYS).map(|i| (key(i), format!("de {i}"))).collect();
+    let mut fr: Vec<(String, String)> = (0..KEYS).filter(|i| !i.is_multiple_of(3)).map(|i| (key(i), format!("fr {i}"))).collect();
+    fr.push((key(1), "fr 1, again".into()));
+    // An empty first entry wins too: the key has no text in that locale.
+    fr.insert(0, (key(2), String::new()));
+    fn pairs(v: &[(String, String)]) -> Vec<(&str, &str)> {
+        v.iter().map(|(k, t)| (k.as_str(), t.as_str())).collect()
+    }
+    let (en, de, fr) = (pairs(&en), pairs(&de), pairs(&fr));
+    let catalog = Catalog::build("en", &["en"], &[("en", &en), ("de", &de), ("fr", &fr)]);
+
+    let en: Vec<_> = catalog.entries("en").collect();
+    assert_eq!(en.len(), KEYS);
+    assert_eq!(en[0], ("big:k00000", "en 0"));
+    assert_eq!(en[KEYS - 1], ("big:k03999", "en 3999"));
+    assert!(en.windows(2).all(|w| w[0].0 < w[1].0), "sorted by key");
+    assert_eq!(catalog.entries("de").nth(2500), Some(("big:k02500", "de 2500")));
+
+    let fr: Vec<_> = catalog.entries("fr").collect();
+    assert_eq!(fr.len(), KEYS - KEYS.div_ceil(3) - 1, "a key a locale lacks has no entry there");
+    assert_eq!(fr[0], ("big:k00001", "fr 1"), "a key's first entry wins");
+    assert_eq!(fr[1].0, "big:k00004", "an empty first entry wins: k00002 has none");
+    assert!(fr[1..].iter().all(|(k, t)| {
+        let i: usize = k[5..].parse().unwrap();
+        !i.is_multiple_of(3) && *t == format!("fr {i}")
+    }));
+}

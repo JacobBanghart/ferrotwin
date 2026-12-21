@@ -18,6 +18,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Fixed
 
+- `Catalog::build` looks each key up in a map of a locale's entries instead of scanning them, so a catalog made at runtime builds in near-linear time, not quadratic (a key's first entry still wins, and a key a locale lacks is still empty there) (#53).
 - ferrotwin-photos: Android's square cropper is in the app's colors instead of its library's (a white page around the photo, a grey toolbar, a light band behind the status bar in dark mode): its page, bars and toolbar are the theme's `background` and its icons and text `twin_text`, in the mode the app shows, and the bars' icons follow the background's lightness. Its activity's theme is `Theme.FerrotwinPhotos.Crop` (was AppCompat's DayNight), and the crate depends on AppCompat 1.7.0 itself, the version the cropper already brought. Apps change nothing; the crop button's id (`crop_image_menu_crop`) is the same.
 
 ### Maintainers
