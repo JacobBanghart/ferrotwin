@@ -53,11 +53,11 @@ jobs:
         # Not driver and voice: Android-only apps (scripts/verify ios skips them too).
         app: [biglist, capabilities, feed, gallery, navigation, notes, starter]
         # The flows that pass on the iOS simulator; an app not listed runs all of its own. The rest
-        # are open issues (capabilities #59 #60, gallery #58, notes #57); background-*.yaml and
+        # are open issues (capabilities #60, gallery #58, notes #57); background-*.yaml and
         # web-view*.yaml are driven by adb (Android only).
         include:
           - app: capabilities
-            flows: contacts haptics-analytics location-denied
+            flows: contacts haptics-analytics location-denied photos
           - app: gallery
             flows: rows stacks
           - app: notes
