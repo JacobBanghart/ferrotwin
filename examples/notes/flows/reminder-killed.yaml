@@ -1,50 +1,72 @@
-# A tapped reminder that starts Notes (a cold start): post the reminder, leave Notes, let it
-# post, kill the process as the system would (killApp: `am kill`, which keeps the notification;
-# a force-stop would remove it), then tap it in the shade. The tap arrives before any screen, and
-# the start function's on_opened handler puts it on the status line.
+# A tapped reminder that starts Notes (a cold start). Android: post the reminder, leave Notes, let
+# it post, kill the process as the system would (killApp: `am kill`, which keeps the notification;
+# a force-stop would remove it), then tap it in the shade. iOS: Notes is killed before it posts,
+# and its banner is tapped. The tap arrives before any screen, and the start function's
+# on_opened handler puts it on the status line.
 appId: dev.ferrotwin.notes
 ---
-- launchApp:
-    clearState: true
-    permissions:
-      all: allow
-- tapOn: "Remind in 10 s"
-# iOS asks now; the simulator can't be told the answer beforehand (clearState resets it, and
-# neither `permissions:` nor `simctl privacy` covers notifications).
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn: "Allow"
-- pressKey: Home
-- swipe:
-    start: 50%, 1%
-    end: 50%, 80%
-- extendedWaitUntil:
-    visible: "Notes reminder"
-    timeout: 30000
-# Out of the shade: Back on Android, Home on iOS.
+# iOS: `permissions: all: unset`. With `all: allow` Maestro taps a system prompt's Allow itself
+# whenever it reads the screen (it doesn't grant notifications beforehand), and the flow's own tap
+# then lands on Notes under the prompt.
 - runFlow:
     when:
       platform: Android
     commands:
+      - launchApp:
+          clearState: true
+          permissions:
+            all: allow
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp:
+          clearState: true
+          permissions:
+            all: unset
+- tapOn: "Remind in 10 s"
+# iOS asks now (clearState resets the answer; optional, as a retry after Maestro's driver died
+# once had no prompt).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "Allow"
+          optional: true
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: Home
+      - swipe:
+          start: 50%, 1%
+          end: 50%, 80%
+      - extendedWaitUntil:
+          visible: "Notes reminder"
+          timeout: 30000
       - pressKey: Back
+      - killApp
+      - swipe:
+          start: 50%, 1%
+          end: 50%, 80%
+      - tapOn: "Notes reminder"
+# iOS: killed before the reminder posts (10 s), then its banner on the home screen.
 - runFlow:
     when:
       platform: iOS
     commands:
       - pressKey: Home
-- killApp
-- swipe:
-    start: 50%, 1%
-    end: 50%, 80%
-- tapOn: "Notes reminder"
-# iOS's Notification Center over the home screen is the lock screen's: the tap shows Open.
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn: "Open"
+      - killApp
+      # The banner, by its place: at once, without another look at the screen (it shows for
+      # seconds), and once (a second tap would land in Notes). iOS 26.5's Notification Center
+      # doesn't open the app for Maestro's tap.
+      - extendedWaitUntil:
+          visible: "Notes reminder"
+          timeout: 30000
+      - tapOn:
+          point: 50%, 11%
+          retryTapIfNoChange: false
 - extendedWaitUntil:
     visible:
       id: notes-status

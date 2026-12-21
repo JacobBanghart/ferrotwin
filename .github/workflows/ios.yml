@@ -52,11 +52,9 @@ jobs:
       matrix:
         # Not driver and voice: Android-only apps (scripts/verify ios skips them too).
         app: [biglist, capabilities, feed, gallery, navigation, notes, starter]
-        # An app's flows to run on the iOS simulator; an app not listed runs all of its own but
-        # background-*.yaml and web-view*.yaml (driven by adb, Android only). notes' wait for #57.
-        include:
-          - app: notes
-            flows: none
+        # Each app runs all of its flows on the iOS simulator but background-*.yaml and
+        # web-view*.yaml (driven by adb, Android only). An `include` with `flows:` would list
+        # an app's instead (`none` for none).
     env:
       APP: ${{ matrix.app == 'starter' && 'target/starter' || format('examples/{0}', matrix.app) }}
     steps:
