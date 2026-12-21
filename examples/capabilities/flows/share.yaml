@@ -25,10 +25,19 @@ appId: dev.ferrotwin.capabilities
       platform: iOS
     commands:
       - assertVisible: Copy
-      - tapOn: Close
+      # iOS 26's sheet has no Close: a tap above it dismisses it, once it's up.
+      - extendedWaitUntil:
+          visible: dismiss popup
+          timeout: 15000
+      - tapOn:
+          point: 50%, 12%
       - assertVisible:
           id: share-status
           text: Cancelled
+      # Gone, not only going: a tap while it slides away is lost.
+      - extendedWaitUntil:
+          notVisible: dismiss popup
+          timeout: 10000
 
 # Copy, then paste it back.
 - tapOn:
@@ -45,15 +54,39 @@ appId: dev.ferrotwin.capabilities
     when:
       platform: iOS
     commands:
-      - tapOn: Copy
+      - extendedWaitUntil:
+          visible: dismiss popup
+          timeout: 15000
+      # By its place: iOS 26.5's sheet runs in another process, and Maestro reads its cells in the
+      # sheet's own coordinates (Copy at y 228-366 of a sheet at 498-864), so a tap on "Copy" lands
+      # above the sheet and closes it. Copy is the first action, bottom left.
+      - tapOn:
+          point: 17%, 91%
       - assertVisible:
           id: share-status
           text: Shared to com.apple.UIKit.activity.CopyToPasteboard
 - longPressOn:
     id: caps-paste
+# iOS 26.5: a long press on the empty field only focuses it; a tap on it then shows Paste.
+- runFlow:
+    when:
+      platform: iOS
+      notVisible: Paste
+    commands:
+      - tapOn:
+          id: caps-paste
 - tapOn: Paste
 - assertVisible: Shared from the ferrotwin capabilities example
-- hideKeyboard
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - pressKey: Enter
 
 # A file the app wrote to its data directory.
 - tapOn:
@@ -73,11 +106,20 @@ appId: dev.ferrotwin.capabilities
     when:
       platform: iOS
     commands:
+      # iOS 26's sheet has no Close: a tap above it dismisses it, once it's up.
+      - extendedWaitUntil:
+          visible: dismiss popup
+          timeout: 15000
       - takeScreenshot: ${OUT}-share-file
-      - tapOn: Close
+      - tapOn:
+          point: 50%, 12%
       - assertVisible:
           id: share-status
           text: Cancelled
+      # Gone, not only going: a tap while it slides away is lost.
+      - extendedWaitUntil:
+          notVisible: dismiss popup
+          timeout: 10000
 
 # Three files and a link.
 - tapOn:
@@ -92,5 +134,17 @@ appId: dev.ferrotwin.capabilities
     when:
       platform: iOS
     commands:
-      - tapOn: Close
+      # iOS 26's sheet has no Close: a tap above it dismisses it, once it's up.
+      - extendedWaitUntil:
+          visible: dismiss popup
+          timeout: 15000
+      - tapOn:
+          point: 50%, 12%
+      - assertVisible:
+          id: share-status
+          text: Cancelled
+      # Gone, not only going: a tap while it slides away is lost.
+      - extendedWaitUntil:
+          notVisible: dismiss popup
+          timeout: 10000
 - takeScreenshot: ${OUT}-share

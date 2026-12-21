@@ -6,9 +6,11 @@ appId: dev.ferrotwin.capabilities
 ---
 - launchApp:
     clearState: true
+# 60 s: on iOS each look at the screen is slow with the web view further down.
 - scrollUntilVisible:
     element:
       id: web-not-web
+    timeout: 60000
 - tapOn:
     id: web-not-web
 - assertVisible:
@@ -54,9 +56,11 @@ appId: dev.ferrotwin.capabilities
     when:
       platform: iOS
     commands:
+      # 60 s: each look at the screen is slow here (iOS 26 shows Done as a check mark; its label is
+      # still Done).
       - extendedWaitUntil:
           visible: Done
-          timeout: 15000
+          timeout: 60000
       - takeScreenshot: ${OUT}-web
       - tapOn: Done
       - assertVisible:

@@ -87,7 +87,7 @@ maestro test examples/navigation/flows/
 On a Mac, use `run ios`, or `cargo run -q -p ferrotwin-cli -- build ios --app examples/<app>` and
 then `scripts/ios-flows examples/<app> [flow...]`: it installs that build on a simulator and runs
 each flow, with a table of results. iOS CI runs it
-for the flows `.github/workflows/ios.yml` lists. Each flow's header says what it proves.
+for each example's flows (`.github/workflows/ios.yml` lists the exceptions). Each flow's header says what it proves.
 
 **Emulators.** Start them with `-feature GuestAngle`. Without it, on a headless Linux host, the
 emulator's renderer keeps about 140 MB for every app process that dies (scripts/ui-diff has the

@@ -2,6 +2,8 @@
 # empty), read back after the app was killed (it's on disk, encrypted, not in memory), then
 # deleted. The timing line is how long the synchronous read took: the API stays synchronous only
 # while that's well under 5 ms.
+# Scrolls wait up to 60 s: on the iOS simulator each look at this screen (a web view on it)
+# takes seconds.
 appId: dev.ferrotwin.capabilities
 ---
 - launchApp:
@@ -9,10 +11,22 @@ appId: dev.ferrotwin.capabilities
 - scrollUntilVisible:
     element:
       id: secure-save
+    timeout: 60000
 - tapOn:
     id: secure-value
 - inputText: abc
-- hideKeyboard
+# The keyboard away: Android's back; Return on iOS (iOS 26's keyboard has no hide key Maestro
+# finds).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - pressKey: Enter
 - tapOn:
     id: secure-save
 - assertVisible:
@@ -23,6 +37,7 @@ appId: dev.ferrotwin.capabilities
 - scrollUntilVisible:
     element:
       id: secure-load
+    timeout: 60000
 - tapOn:
     id: secure-load
 - assertVisible:

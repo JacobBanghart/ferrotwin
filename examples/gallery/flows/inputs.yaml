@@ -1,5 +1,7 @@
 # Each input sets its field: the Text beside it shows what Rust holds after the platform's own
 # control changed it (a Picker's menu, a segment, a dragged Slider, the date and time dialogs).
+# Scrolls wait up to 150 s down the gallery, 90 s on Inputs: on the iOS simulator each look at
+# the screen takes seconds.
 appId: dev.ferrotwin.gallery
 ---
 - launchApp:
@@ -7,6 +9,7 @@ appId: dev.ferrotwin.gallery
 - scrollUntilVisible:
     element:
       id: gallery-inputs
+    timeout: 150000
 - tapOn:
     id: gallery-inputs
 - assertVisible:
@@ -37,6 +40,7 @@ appId: dev.ferrotwin.gallery
 - scrollUntilVisible:
     element:
       id: inputs-locked
+    timeout: 90000
 - tapOn:
     id: inputs-birthday
 - runFlow:
@@ -126,24 +130,28 @@ appId: dev.ferrotwin.gallery
 - scrollUntilVisible:
     element:
       id: inputs-locked
+    timeout: 90000
 - tapOn:
     id: inputs-locked
 - scrollUntilVisible:
     element:
       id: inputs-tone
     direction: UP
+    timeout: 90000
 - tapOn:
     id: inputs-tone
 - assertNotVisible: "Bell"
 - scrollUntilVisible:
     element:
       id: inputs-locked
+    timeout: 90000
 - tapOn:
     id: inputs-locked
 - scrollUntilVisible:
     element:
       id: inputs-tone
     direction: UP
+    timeout: 90000
 - tapOn:
     id: inputs-tone
 - tapOn: "Bell"
