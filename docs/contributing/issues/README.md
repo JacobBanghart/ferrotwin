@@ -16,7 +16,7 @@ spec, what blocks it, and an acceptance checklist taken from the spec.
 | [web-view.md](web-view.md) | S + M | capability | G4 for part 2 |
 | [g1-info-plist-fragments.md](g1-info-plist-fragments.md) | S | cli | nothing |
 | [g2-entitlement-values.md](g2-entitlement-values.md) | S | cli | nothing |
-| [g3-ios-app-delegate.md](g3-ios-app-delegate.md) | S | cli | nothing |
+| [g3-ios-app-delegate.md](g3-ios-app-delegate.md) (done, #28) | S | cli | nothing |
 | [g4-capability-views.md](g4-capability-views.md) | S | cli | nothing |
 | [background-work.md](background-work.md) | M | capability, blocked | G1 |
 | [remote-push.md](remote-push.md) | L | capability, needs decision, blocked | G1, G2, G3; the APNs/FCM decision |
