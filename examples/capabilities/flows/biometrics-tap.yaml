@@ -1,6 +1,13 @@
 # Biometrics, for flows/biometrics.sh: ask (BUTTON), and leave the prompt up.
 appId: dev.ferrotwin.capabilities
 ---
-- tapOn:
-    id: ${BUTTON}
-    retryTapIfNoChange: false
+# Again if the app hasn't asked more than BEFORE times: on iOS a tap that ends a session can be lost.
+- repeat:
+    times: 5
+    while:
+      visible:
+        id: bio-answers
+        text: Asked ×${BEFORE},.*
+    commands:
+      - tapOn:
+          id: ${BUTTON}

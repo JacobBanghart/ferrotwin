@@ -17,8 +17,9 @@ uniffi.workspace = true
 name = "biometrics"
 android-namespace = "dev.ferrotwin.biometrics"
 android-install = "dev.ferrotwin.biometrics.TwinBiometrics.install"
-# Google's prompt, with what it needs on each Android version. From 1.4 it prompts from the
-# generated ComponentActivity. Its manifest declares USE_BIOMETRIC, which nobody is asked for.
+# ActivityResultRegistry, for the PIN screen before Android 11; and Google's prompt, with what it
+# needs on each Android version. From 1.4 it prompts from the generated ComponentActivity. Its
+# manifest declares USE_BIOMETRIC and USE_FINGERPRINT, which nobody is asked for.
 android-dependencies = ["androidx.activity:activity-ktx:1.13.0", "androidx.biometric:biometric:1.4.0"]
 ios-install = "TwinBiometrics.install"
 ios-frameworks = ["LocalAuthentication"]

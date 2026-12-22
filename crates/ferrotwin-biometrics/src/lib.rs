@@ -55,7 +55,8 @@ pub enum BiometricAvailability {
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
 pub struct BiometricRequest {
     /// Why, in the app's words ("Show your card"): the prompt's text on iOS (Touch ID and the
-    /// passcode show it, Face ID doesn't), its subtitle on Android. Never blank.
+    /// passcode show it, Face ID only once a try didn't match), its subtitle on Android. Never
+    /// blank.
     pub reason: String,
     /// Android's title. `None`, or blank: the app's name. iOS writes its own.
     pub title: Option<String>,
@@ -78,7 +79,7 @@ impl BiometricRequest {
 pub enum BiometricError {
     /// The person gave up, or the system did: the app left the screen, a call came in.
     Cancelled,
-    /// iOS: its tries ran out without a match. Android keeps its prompt up until
+    /// iOS: it stopped offering tries without a match. Android keeps its prompt up until
     /// [`BiometricError::LockedOut`].
     NotRecognized,
     /// As [`BiometricAvailability::NotEnrolled`].
@@ -154,8 +155,11 @@ pub fn kind() -> Option<BiometricKind> {
 }
 
 /// Shows the system's prompt; `answer` gets how it ended, on the UI thread and outside any action,
-/// never before this returns. Ask from the app's action, with the app on screen: the system
-/// cancels the prompt when the app leaves it.
+/// never before this returns. Ask from the app's action, with the app on screen: the system cancels
+/// the prompt when the app leaves it (Android 8 to 10's PIN screen waits for them instead). On
+/// Android it stays up while the activity is made again (a rotation, dark mode). If the system ends
+/// the app under it, nothing answers. Don't ask again from [`BiometricError::Cancelled`] itself:
+/// the person just said no, and the last prompt may not be quite gone.
 pub fn authenticate(request: BiometricRequest, answer: impl FnOnce(Result<(), BiometricError>) + Send + 'static) {
     let refuse = |error, answer: Answer| ferrotwin::task::on_main(move || answer(Err(error)));
     let answer: Answer = Box::new(answer);
@@ -257,7 +261,8 @@ mod tests {
         let (next, _) = phone.shown().remove(1);
         biometrics_finished(id, None);
         assert_eq!(answered(&seen), [], "an old prompt's answer never passes a new one");
-        biometrics_finished(next, Some(BiometricError::Cancelled));
+        // From a thread of the platform's, as iOS answers.
+        std::thread::spawn(move || biometrics_finished(next, Some(BiometricError::Cancelled))).join().unwrap();
         assert_eq!(answered(&seen), [Err(BiometricError::Cancelled)]);
     }
 

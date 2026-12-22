@@ -684,7 +684,8 @@ ferrotwin::screen! {
         /// What the phone can do now: read when the screen starts, back from Settings too.
         can: String,
         status: String,
-        /// Prompts answered: one each.
+        asked: u32,
+        /// One for each time it asked.
         answers: u32,
     }
 
@@ -704,6 +705,7 @@ ferrotwin::screen! {
 
         fn ask(&mut self, request: BiometricRequest) {
             self.status = "Asking".into();
+            self.asked += 1;
             ferrotwin_biometrics::authenticate(request, |result| {
                 LockModel::shared().update(|s| {
                     s.status = unlock_line(&result);
@@ -715,7 +717,7 @@ ferrotwin::screen! {
         }
 
         fn answers_line(&self) -> String {
-            format!("Answered ×{}", self.answers)
+            format!("Asked ×{}, answered ×{}", self.asked, self.answers)
         }
 
         fn back(&mut self) {

@@ -571,5 +571,5 @@ fn a_prompt_unlocks_and_a_cancelled_one_stays_locked() {
     assert!(request.allow_device_credential);
     ferrotwin_biometrics::biometrics_finished(id, None);
     ferrotwin::task::settle();
-    assert_eq!((lock.status(), lock.answers_line()), ("Unlocked".into(), "Answered ×2".into()));
+    assert_eq!((lock.status(), lock.answers_line()), ("Unlocked".into(), "Asked ×2, answered ×2".into()));
 }

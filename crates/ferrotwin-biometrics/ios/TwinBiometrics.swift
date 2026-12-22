@@ -55,13 +55,17 @@ final class TwinBiometrics: BiometricsPlatform, @unchecked Sendable {
             return .failed(message: error.map { "\($0)" } ?? "no reason given")
         }
         switch code {
-        case .userCancel, .systemCancel, .appCancel, .userFallback: return .cancelled
+        // notInteractive: asked with the app not in front.
+        case .userCancel, .systemCancel, .appCancel, .userFallback, .notInteractive: return .cancelled
         case .authenticationFailed: return .notRecognized
         // Without a passcode, no face or finger can be set up either.
         case .biometryNotEnrolled, .passcodeNotSet: return .notEnrolled
         case .biometryLockout: return .lockedOut
         // What a phone says without a sensor, and with one the person refused the app.
-        case .biometryNotAvailable: return context.biometryType == .none ? .unavailable : .denied
+        case .biometryNotAvailable:
+            // biometryType is set by this question alone, which a prompt that failed may not have asked.
+            _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+            return context.biometryType == .none ? .unavailable : .denied
         default: return .failed(message: "\(error.localizedDescription) (\(error.code))")
         }
     }

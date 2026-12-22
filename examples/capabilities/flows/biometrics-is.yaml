@@ -9,5 +9,5 @@ appId: dev.ferrotwin.capabilities
     timeout: 20000
 - assertVisible:
     id: bio-answers
-    text: Answered ×${ANSWERS}
+    text: Asked ×${ANSWERS}, answered ×${ANSWERS}
 - takeScreenshot: ${OUT}

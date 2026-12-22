@@ -5,8 +5,11 @@ Where it differs from this spec: androidx.biometric 1.4 prompts from a `Componen
 (`registerForAuthenticationResult`), so there's no G7; `title` and `cancel_label` are optional (the
 app's name, the system's "Cancel"), and `BiometricRequest::new(reason)` is the usual request;
 `NotRecognized` is iOS's `authenticationFailed`, which Android doesn't have; `availability` doesn't
-say `LockedOut` on Android, which reports `BIOMETRIC_SUCCESS` then; the adapter answers `Cancelled`
-itself when the activity is destroyed under the prompt, as the library's own answer is lost then.
+say `LockedOut` on Android, which reports `BIOMETRIC_SUCCESS` then; before
+Android 11 the adapter opens the PIN screen itself (`createConfirmDeviceCredentialIntent`, a
+`TwinResult`), as the library loses its answer when the activity is made again under it; and the
+adapter answers `Cancelled` itself where the library loses an answer (the activity destroyed under
+the prompt, or an answer that comes while it's made again).
 
 **Size:** S–M (M with G7). **Depends on:** G7, unless androidx.biometric can
 prompt from a `ComponentActivity` (below). **Pairs with:** secure storage, for secrets that need the user present (a

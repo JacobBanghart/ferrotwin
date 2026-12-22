@@ -53,10 +53,10 @@ at a time: a second call while one shows is `Busy`, and the first keeps its answ
 
 | | iOS | Android |
 |---|---|---|
-| `reason` (required) | under the prompt's title with Touch ID and the passcode; Face ID doesn't show it | the subtitle |
+| `reason` (required) | under the prompt's title with Touch ID and the passcode; Face ID shows it only once a try didn't match | the subtitle |
 | `title` | not shown: iOS writes its own | the title; `None`: the app's name |
 | `cancel_label` | the button that gives up; `None`: the system's "Cancel" | the same, but there's no such button with `allow_device_credential` |
-| `allow_device_credential` | the passcode, after a face or finger that didn't match | the PIN, pattern or password, from the prompt |
+| `allow_device_credential` | the passcode, after a face or finger that didn't match | the PIN, pattern or password, from the prompt's button |
 
 With `allow_device_credential`, a phone with a PIN and no face or finger set up goes straight to the
 PIN.
@@ -66,7 +66,7 @@ PIN.
 | `BiometricError` | When | What the app can do |
 |---|---|---|
 | `Cancelled` | the person gave up, or the system did: the app left the screen, a call came in | stay locked, and let them tap again |
-| `NotRecognized` | iOS: the tries ran out without a match | the same |
+| `NotRecognized` | iOS: it stopped offering tries without a match | the same |
 | `LockedOut` | too many tries that didn't match | ask with `allow_device_credential`, or wait (30 seconds on Android, at first) |
 | `NotEnrolled` | no face or finger is set up (nor a PIN, if it was allowed) | allow the device credential, or the app's own sign-in |
 | `Denied` | iOS: the person refused this app Face ID | say where to turn it on (Settings › the app), or allow the device credential |
@@ -85,16 +85,22 @@ PIN.
 - **Android doesn't say which sensor it'll use.** `kind()` is what the phone has when that's one
   thing, and `None` with several. Say "biometrics" then, as Android's own prompt does.
 - **A try that didn't match.** Android's prompt says so and waits for another, until `LockedOut`. iOS
-  offers "Try Again" and, after a second one, answers.
+  asks whether to try again, with your `cancel_label` beside it, and answers `NotRecognized` or
+  `LockedOut` once it stops offering.
 - **A face unlock on Android is often a weak one** (Class 2), which a photo may fool on some phones.
   It's accepted here, as this unlocks no key.
 
 ## Leaving the app
 
 Both systems take the prompt down when the app leaves the screen, and it answers `Cancelled`. Ask
-again when the person does. On Android the prompt stays through a rotation or a switch to dark
-mode, which make the activity again, and answers the new one. If the system ends the app under the
-prompt, the prompt goes with it, and nothing answers.
+again when the person does, not from the `Cancelled` answer itself: they just said no, and on older
+Android versions the last prompt's end can cancel the next one. On Android the prompt stays through
+a rotation or a switch to dark mode, which make the activity again, and answers the new one. If the
+system ends the app under the prompt, the prompt goes with it, and nothing answers.
+
+On Android 8 to 10 the PIN is a screen of its own over the app, and leaving the app doesn't cancel
+it: it's still there when they come back, and answers when they're done with it. (If Android opens
+the app a second time instead, over the PIN, that's `Cancelled`.)
 
 An app that locks itself should start locked and unlock on `Ok`, so that every other way out leaves
 it locked.
@@ -135,4 +141,5 @@ finger or the face:
   match.
 - **iOS simulator:** Features › Face ID › Enrolled, then Matching Face or Non-matching Face. From a
   script, `xcrun simctl spawn <udid> notifyutil -p com.apple.BiometricKit_Sim.pearl.match` (or
-  `.nomatch`).
+  `.nomatch`). The simulator doesn't ask whether the app may use Face ID, so what the person sees
+  the first time, and `Denied`, need an iPhone.
