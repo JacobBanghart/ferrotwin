@@ -1,0 +1,8 @@
+# Biometrics on iOS, for flows/biometrics.sh: the answer (ANSWER) to the app's first use of Face ID,
+# which shows the app's reason.
+appId: dev.ferrotwin.capabilities
+---
+- extendedWaitUntil:
+    visible: .*This example shows how Unlock ends.*
+    timeout: 20000
+- tapOn: ${ANSWER}

@@ -24,7 +24,7 @@ posthog). These pages are for building the next ones without having to ask how.
 |---|---|---|---|
 | Share sheet | [share.md](capabilities/share.md) | S | **Done**: ferrotwin-share (#16) |
 | Secure storage | [secure-storage.md](capabilities/secure-storage.md) | M | **Done**: ferrotwin-secure (#17) |
-| Biometrics | [biometrics.md](capabilities/biometrics.md) | S–M | G7, unless androidx.biometric can prompt from a `ComponentActivity` (check first) |
+| Biometrics | [biometrics.md](capabilities/biometrics.md) | S–M | **Done**: ferrotwin-biometrics (#18) |
 | Location | [location.md](capabilities/location.md) | M (foreground), L (background) | **Done** (foreground): ferrotwin-location (#19); nothing more for background (G1 is done) |
 | Sign-in (OIDC, Google, Apple) | [sign-in.md](capabilities/sign-in.md) | L (M + M + S) | nothing for OIDC and Google; for Apple, an entitlement an app can leave out (#69) |
 | Web view and in-app browser | [web-view.md](capabilities/web-view.md) | S + M | **Done**: ferrotwin-web's in-app browser and embedded view (#21) |
@@ -45,7 +45,7 @@ need, then what waits on CLI work or accounts.
    definition of done.
 2. **Secure storage.** No CLI change. Sign-in needs it to keep refresh tokens, and most real apps
    keep a secret somewhere.
-3. **Biometrics.** Small: androidx.biometric on Android (K3).
+3. **Biometrics.** Small: androidx.biometric on Android (K3). Done (#18).
 4. **Location (foreground).** No CLI change, and maps uses it.
 5. **Sign-in**: OIDC first (no account needed to test), then Google (#68), then Apple (#69).
    Most apps with accounts need it.
@@ -56,9 +56,8 @@ need, then what waits on CLI work or accounts.
 10. **In-app purchases**, last: the most account setup, and Android can't be tested without a Play
     Console track.
 
-**CLI groundwork.** G1–G4, G6 and G8 are done (#26–#31). Two are left: G7 (a `FragmentActivity`), if
-biometrics turns out to need it, and G5 (native arguments with values back), which the controller
-pattern avoids (capabilities.md, "What the CLI can't express yet").
+**CLI groundwork.** G1–G4, G6 and G8 are done (#26–#31), and G7 (a `FragmentActivity`) turned out
+not to be needed. G5 is left (native arguments with values back), which the controller pattern avoids (capabilities.md, "What the CLI can't express yet").
 
 **Built features these use:**
 - **Route parameters (`#[param]`):** remote push and maps usually open a screen for one item.
@@ -77,7 +76,7 @@ The spec gives the options and a recommendation. A K number is the decision's ro
 |---|---|---|
 | remote-push | APNs on iOS + FCM on Android, or FCM on both | **Decided** (K1): APNs + FCM; FCM on iOS later, an opt-in (#67) |
 | maps | MapKit + Google Maps, or MapLibre on both | **Decided** (K2): MapKit + Google Maps |
-| biometrics | androidx.biometric (G7, an opt-in FragmentActivity) or the framework's BiometricPrompt | **Decided** (K3): androidx.biometric, with G7 if it needs it |
+| biometrics | androidx.biometric (G7, an opt-in FragmentActivity) or the framework's BiometricPrompt | **Decided** (K3): androidx.biometric, which needs no G7 |
 | sign-in | Google on iOS through OIDC or the GoogleSignIn SDK; OIDC first or all three at once | **Decided** (K4, K5): OIDC first (#20), then Google (#68: OIDC on iOS by default, the SDK an opt-in) and Apple (#69) |
 | all | new capabilities' screens in one shared example app (`examples/capabilities`), or one app each | one shared app |
 | location | where `open_settings` lives (the capability, or `ferrotwin::platform`) | `ferrotwin::platform`, when a third capability needs it |

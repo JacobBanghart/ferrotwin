@@ -1,6 +1,6 @@
 # The capabilities example: ferrotwin-contacts, ferrotwin-photos, ferrotwin-haptics, ferrotwin-posthog,
-# ferrotwin-share, ferrotwin-secure, ferrotwin-location, ferrotwin-web, ferrotwin-background and
-# ferrotwin-push, one button each, and what each answered. flows/ drives the real adapters on a phone.
+# ferrotwin-share, ferrotwin-secure, ferrotwin-location, ferrotwin-web, ferrotwin-background,
+# ferrotwin-push and ferrotwin-biometrics, one button each, and what each answered. flows/ drives the real adapters on a phone.
 
 [app]
 id = "dev.ferrotwin.capabilities"
@@ -37,6 +37,10 @@ when-in-use-reason = "This example shows where your phone is when you tap Where 
 [notifications]
 # ferrotwin-push brings ferrotwin-notifications, whose ongoing notification needs a reason on Android.
 ongoing-reason = "This example posts no ongoing notification."
+
+[biometrics]
+# iOS shows this the first time the app uses Face ID.
+face-id-reason = "This example shows how Unlock ends when it's you."
 
 [push]
 # A Firebase project of your own, for a push to reach this example on Android (the values are in the

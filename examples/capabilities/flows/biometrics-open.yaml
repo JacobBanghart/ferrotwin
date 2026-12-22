@@ -1,0 +1,20 @@
+# Biometrics (ferrotwin-biometrics), for flows/biometrics.sh: the Biometrics screen of a fresh install
+# says what the phone can do (CAN).
+appId: dev.ferrotwin.capabilities
+---
+# `all: unset`: left alone, Maestro grants everything, and iOS wouldn't ask about Face ID.
+- launchApp:
+    clearState: true
+    permissions:
+      all: unset
+- extendedWaitUntil:
+    visible:
+      id: caps-lock
+    timeout: 60000
+- tapOn:
+    id: caps-lock
+- extendedWaitUntil:
+    visible:
+      id: bio-can
+      text: ${CAN}
+    timeout: 20000

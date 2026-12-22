@@ -123,7 +123,7 @@ D11c: pixel parity stays the goal for the ported app (default). D13b: the app's 
 |---|---|---|---|
 | K1 | Remote push: APNs on iOS and FCM on Android, or FCM on both | decided (2026-12-22) | APNs and FCM: no SDK on iOS. FCM on iOS later, as an opt-in, so an app whose server speaks only FCM isn't left out (#67). |
 | K2 | Maps: MapKit and Google Maps, or MapLibre on both | decided (2026-12-22) | MapKit on iOS, Google Maps on Android. |
-| K3 | Biometrics, Android's prompt: androidx.biometric, or the framework's | decided (2026-12-22) | androidx.biometric. If it needs a `FragmentActivity`, that's an opt-in (G7), so other apps' activity stays as it is. |
+| K3 | Biometrics, Android's prompt: androidx.biometric, or the framework's | decided (2026-12-22) | androidx.biometric. From 1.4 it prompts from a `ComponentActivity`, so every app's activity stays as it is, and there's no G7. |
 | K4 | Google sign-in on iOS: OIDC in the system's browser sheet, or the GoogleSignIn SDK | decided (2026-12-22) | Both: OIDC is the default, the SDK an opt-in after it (#68). |
 | K5 | Sign-in: OIDC first, or with Google and Apple at once | decided (2026-12-22) | OIDC first (#20), then Google (#68) and Apple (#69). |
 

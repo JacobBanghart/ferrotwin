@@ -10,6 +10,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Added
 
+- **ferrotwin-biometrics**: ask that the phone's owner is there, with Face ID, Touch ID or Android's biometric prompt, and the PIN or passcode if the app allows it. `authenticate(request, answer)`, `availability` and `kind`; `[biometrics] face-id-reason` in ferrotwin.toml is what iOS shows the first time. Android's prompt is androidx.biometric 1.4.0, which needs nothing of the app's activity (docs/reference/ferrotwin-biometrics.md, #18).
 - **ferrotwin-push**: push notifications from the app's server, through APNs on iOS and Firebase Cloud Messaging on Android, with no Kotlin, Swift or google-services.json in the app. `register`, `on_token`, `on_opened` (a tap, from a cold start too), `on_message` (data, on a thread of its own, the app's process started for it) and `unregister`; `[push]` in ferrotwin.toml has the Firebase project's values and Android's default channel (docs/reference/ferrotwin-push.md, #23). ferrotwin-notifications' Swift passes it the remote notifications; without it they're handled as before.
 
 ### Generated code

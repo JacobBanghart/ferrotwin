@@ -1,0 +1,6 @@
+# Biometrics, for flows/biometrics.sh: ask (BUTTON), and leave the prompt up.
+appId: dev.ferrotwin.capabilities
+---
+- tapOn:
+    id: ${BUTTON}
+    retryTapIfNoChange: false

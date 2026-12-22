@@ -3,8 +3,9 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use capabilities::{CapabilitiesModel, Push, PushModel};
+use capabilities::{CapabilitiesModel, LockModel, Push, PushModel};
 use ferrotwin_background::{BackgroundError, BackgroundJob, BackgroundOutcome, BackgroundPlatform};
+use ferrotwin_biometrics::{BiometricAvailability, BiometricError, BiometricKind, BiometricRequest, BiometricsPlatform};
 use ferrotwin_contacts::{ContactsPlatform, Pick};
 use ferrotwin_haptics::{Haptic, HapticsPlatform};
 use ferrotwin_location::{LocationFix, LocationPermission, LocationPlatform, LocationRequest, LocationWatch};
@@ -43,6 +44,20 @@ struct Phone {
     finished: Mutex<Vec<(u64, BackgroundOutcome)>>,
     /// What push was told, in order.
     push: Mutex<Vec<String>>,
+    /// Each biometric prompt shown.
+    unlocks: Mutex<Vec<(u64, BiometricRequest)>>,
+}
+
+impl BiometricsPlatform for Phone {
+    fn availability(&self, allow_device_credential: bool) -> BiometricAvailability {
+        if allow_device_credential { BiometricAvailability::Ready } else { BiometricAvailability::NotEnrolled }
+    }
+    fn kind(&self) -> Option<BiometricKind> {
+        Some(BiometricKind::Fingerprint)
+    }
+    fn authenticate(&self, id: u64, request: BiometricRequest) {
+        self.unlocks.lock().unwrap().push((id, request));
+    }
 }
 
 impl PushPlatform for Phone {
@@ -204,6 +219,7 @@ static SERIAL: Mutex<()> = Mutex::new(());
 
 fn phone() -> Arc<Phone> {
     let phone = Arc::new(Phone::default());
+    ferrotwin_biometrics::install_biometrics_platform(phone.clone());
     ferrotwin_contacts::install_contacts_platform(phone.clone());
     ferrotwin_photos::install_photos_platform(phone.clone());
     ferrotwin_haptics::install_haptics_platform(phone.clone());
@@ -532,4 +548,28 @@ fn a_push_reaches_the_screen_and_its_tap_opens_it() {
 
     push.unregister();
     assert_eq!(phone.push.lock().unwrap()[2], "unregister");
+}
+
+#[test]
+fn a_prompt_unlocks_and_a_cancelled_one_stays_locked() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = phone();
+    let lock = LockModel::shared();
+    lock.look();
+    assert_eq!(lock.can(), "Fingerprint: NotEnrolled, or PIN: Ready");
+
+    lock.unlock();
+    let (id, request) = phone.unlocks.lock().unwrap()[0].clone();
+    assert_eq!((request.allow_device_credential, request.cancel_label.as_deref()), (false, Some("Not now")));
+    assert_eq!(lock.status(), "Asking");
+    ferrotwin_biometrics::biometrics_finished(id, Some(BiometricError::Cancelled));
+    ferrotwin::task::settle();
+    assert_eq!(lock.status(), "Still locked: cancelled");
+
+    lock.unlock_or_pin();
+    let (id, request) = phone.unlocks.lock().unwrap()[1].clone();
+    assert!(request.allow_device_credential);
+    ferrotwin_biometrics::biometrics_finished(id, None);
+    ferrotwin::task::settle();
+    assert_eq!((lock.status(), lock.answers_line()), ("Unlocked".into(), "Answered ×2".into()));
 }

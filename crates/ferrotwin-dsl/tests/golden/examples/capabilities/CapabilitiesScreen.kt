@@ -319,6 +319,12 @@ private fun ColumnScope.CapabilitiesPart1(store: CapabilitiesStore) {
         ) {
             Text("Push notifications")
         }
+        TextButton(
+            onClick = { store.model.openLock() },
+            modifier = Modifier.testTag("caps-lock"),
+        ) {
+            Text("Biometrics")
+        }
     }
     Text(
         text = store.haptic,

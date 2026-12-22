@@ -1,0 +1,11 @@
+# Biometrics, for flows/biometrics.sh: ask (BUTTON), and press one of the prompt's own buttons
+# (PRESS). iOS has "Not now" only once a try didn't match, which the script sends meanwhile.
+appId: dev.ferrotwin.capabilities
+---
+- tapOn:
+    id: ${BUTTON}
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: ${PRESS}
+    timeout: 60000
+- tapOn: ${PRESS}
