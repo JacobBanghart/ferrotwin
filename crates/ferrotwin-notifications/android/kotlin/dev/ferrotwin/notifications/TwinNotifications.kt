@@ -39,6 +39,8 @@ object TwinNotifications {
         }
         installNotificationsPlatform(Adapter(application))
         TwinRuntime.onIntent { intent ->
+            // Opened again from Recents, with the intent of a tap that Rust has heard.
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return@onIntent
             val id = intent.getIntExtra(Alerts.EXTRA_OPENED, -1)
             if (id >= 0) {
                 intent.removeExtra(Alerts.EXTRA_OPENED)

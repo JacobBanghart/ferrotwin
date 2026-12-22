@@ -12,7 +12,8 @@
 # OUT (default target/ios-flows/<app's name>), MAESTRO (default: `mise exec maestro@cli-2.11.0 --
 # maestro`, the version docs/contributing/capabilities.md names), DEVICE (a simulator's UDID). A
 # flow driven by a script beside it (background-*.yaml by background.sh, web-view*.yaml by
-# web-view.sh) needs adb: run those on Android. An executable flows/seed runs first, as
+# web-view.sh) needs adb: run those on Android. One whose script says `# ios-flows: runs this` (push.sh)
+# is a flow of its own here, the script's name, run as `push.sh ios <udid> <out>`. An executable flows/seed runs first, as
 # `seed ios <udid>`.
 set -euo pipefail
 [ "$(uname)" = Darwin ] || { echo "ios-flows: needs a Mac with Xcode" >&2; exit 2; }
@@ -36,8 +37,15 @@ if [ ${#flows[@]} -eq 0 ]; then
     done
     [ -n "$script_driven" ] || flows+=("$name")
   done
+  for s in "$flows_dir"/*.sh; do
+    if [ -e "$s" ] && grep -q '^# ios-flows: runs this' "$s"; then flows+=("$(basename "$s" .sh)"); fi
+  done
 fi
 [ ${#flows[@]} -gt 0 ] || { echo "ios-flows: no flows to run in $flows_dir" >&2; exit 2; }
+for flow in "${flows[@]}"; do
+  [ -e "$flows_dir/$flow.yaml" ] || grep -qs '^# ios-flows: runs this' "$flows_dir/$flow.sh" ||
+    { echo "ios-flows: no flow $flow for iOS in $flows_dir" >&2; exit 2; }
+done
 # This run's own files only: what an earlier run left would read as this one's.
 for flow in "${flows[@]}"; do
   for attempt in "$flow" "$flow-retry"; do
@@ -48,8 +56,8 @@ done
 # The app id every flow names (one per example), and the .app with that bundle id Xcode built most
 # recently for the simulator, in Debug (as `ferrotwin build ios`) and not its index's stub. Another
 # checkout's build of the same app can be newer: the path is printed below.
-id=$(sed -n 's/^appId: *//p' "$flows_dir/${flows[0]}.yaml" | head -n 1)
-[ -n "$id" ] || { echo "ios-flows: no appId in $flows_dir/${flows[0]}.yaml" >&2; exit 2; }
+id=$(awk '/^appId:/ { print $2; exit }' "$flows_dir"/*.yaml)
+[ -n "$id" ] || { echo "ios-flows: no appId in $flows_dir/*.yaml" >&2; exit 2; }
 built=""
 while IFS= read -r candidate; do
   if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$candidate/Info.plist" 2>/dev/null)" = "$id" ]; then
@@ -98,8 +106,12 @@ failed=0
 # Maestro's debug output in $out/<attempt>-debug, its screenshots as $out/<attempt>-*.png, and if it
 # fails the screen's hierarchy (the debug output has its screenshot).
 run_flow() {
-  "${maestro[@]}" --device "$udid" test -e OUT="$out/$2" --debug-output "$out/$2-debug" --flatten-debug-output \
-    "$flows_dir/$1.yaml" >"$out/$2.txt" 2>&1 && return
+  if [ ! -e "$flows_dir/$1.yaml" ]; then
+    MAESTRO="${maestro[*]}" "$flows_dir/$1.sh" ios "$udid" "$out/$2" >"$out/$2.txt" 2>&1 && return
+  else
+    "${maestro[@]}" --device "$udid" test -e OUT="$out/$2" --debug-output "$out/$2-debug" --flatten-debug-output \
+      "$flows_dir/$1.yaml" >"$out/$2.txt" 2>&1 && return
+  fi
   "${maestro[@]}" --device "$udid" hierarchy >"$out/$2-hierarchy.json" 2>/dev/null || true
   return 1
 }

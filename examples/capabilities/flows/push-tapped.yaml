@@ -1,0 +1,54 @@
+# Step 3 of flows/push.sh, which sends "Arrived" for order 42 meanwhile: the app is in the
+# background, so the system shows the notification, and its tap brings the app back with the
+# message's data (its title too on iOS; Firebase doesn't pass it on).
+appId: dev.ferrotwin.capabilities
+---
+- pressKey: Home
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # The shade; again if a banner had the swipe.
+      - repeat:
+          times: 6
+          while:
+            notVisible: "Arrived"
+          commands:
+            - swipe:
+                start: 50%, 1%
+                end: 50%, 80%
+      - extendedWaitUntil:
+          visible: "Arrived"
+          timeout: 30000
+      - tapOn: "Arrived"
+      # No title: the one Firebase showed, whose tap says only the data (the app's own has it).
+      - extendedWaitUntil:
+          visible:
+            id: push-opened
+            text: "Opened: No title, order 42"
+          timeout: 15000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # The banner, by its place, as soon as it's there. It goes after a moment: if the tap was too
+      # late, the next one (another every 7 s).
+      - repeat:
+          times: 5
+          while:
+            notVisible:
+              id: push-opened
+              text: "Opened: Arrived, order 42"
+          commands:
+            - extendedWaitUntil:
+                visible: "Arrived"
+                timeout: 20000
+                optional: true
+            - tapOn:
+                point: 50%, 11%
+                retryTapIfNoChange: false
+      - extendedWaitUntil:
+          visible:
+            id: push-opened
+            text: "Opened: Arrived, order 42"
+          timeout: 15000

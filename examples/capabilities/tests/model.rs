@@ -3,13 +3,14 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use capabilities::CapabilitiesModel;
+use capabilities::{CapabilitiesModel, Push, PushModel};
 use ferrotwin_background::{BackgroundError, BackgroundJob, BackgroundOutcome, BackgroundPlatform};
 use ferrotwin_contacts::{ContactsPlatform, Pick};
 use ferrotwin_haptics::{Haptic, HapticsPlatform};
 use ferrotwin_location::{LocationFix, LocationPermission, LocationPlatform, LocationRequest, LocationWatch};
 use ferrotwin_photos::{Photo, PhotosPlatform, Source};
 use ferrotwin_posthog::{Config, PostHogPlatform};
+use ferrotwin_push::{PushMessage, PushPlatform, PushService, PushToken};
 use ferrotwin_share::{ShareItem, ShareOutcome, SharePlatform};
 use ferrotwin_secure::{SecureAccess, SecureError, SecurePlatform, SecureRead};
 use ferrotwin_web::{WebClosed, WebContent, WebEvent, WebPlatform, WebSettings};
@@ -40,6 +41,20 @@ struct Phone {
     jobs: Mutex<Vec<BackgroundJob>>,
     cancelled: Mutex<Vec<String>>,
     finished: Mutex<Vec<(u64, BackgroundOutcome)>>,
+    /// What push was told, in order.
+    push: Mutex<Vec<String>>,
+}
+
+impl PushPlatform for Phone {
+    fn register_device(&self) {
+        self.push.lock().unwrap().push("register".into());
+    }
+    fn unregister_device(&self) {
+        self.push.lock().unwrap().push("unregister".into());
+    }
+    fn finished(&self, wake_id: u64, new_data: bool) {
+        self.push.lock().unwrap().push(format!("finished {wake_id} {new_data}"));
+    }
 }
 
 impl WebPlatform for Phone {
@@ -198,6 +213,7 @@ fn phone() -> Arc<Phone> {
     ferrotwin_location::install_location_platform(phone.clone());
     ferrotwin_web::install_web_platform(phone.clone());
     ferrotwin_background::install_background_platform(phone.clone());
+    ferrotwin_push::install_push_platform(phone.clone());
     // The data directory: set once, for the process.
     let data = std::env::temp_dir().join(format!("capabilities-model-data-{}", std::process::id()));
     std::fs::create_dir_all(&data).unwrap();
@@ -482,4 +498,38 @@ fn the_runs_file_reads_as_counts() {
     assert_eq!(capabilities::runs_line(""), "No background runs yet");
     assert_eq!(capabilities::runs_line("sync\ncleanup\nsync\n"), "cleanup ×1, sync ×2");
     assert_eq!(capabilities::scheduled_line("sync", Err(BackgroundError::TooMany)), format!("Not scheduled: {}", BackgroundError::TooMany));
+}
+
+/// Register, the token, a message with the app in front, and a tap that opens the Push screen.
+#[test]
+fn a_push_reaches_the_screen_and_its_tap_opens_it() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = phone();
+    capabilities::start();
+    let push = PushModel::shared();
+    push.register();
+    assert_eq!(*phone.push.lock().unwrap(), ["register"]);
+    ferrotwin_push::push_registered(PushToken { service: PushService::Apns, token: "0123456789abcdef".into(), sandbox: true });
+    ferrotwin::task::settle();
+    assert_eq!((push.status(), push.token()), ("Registered with Apns".into(), "Apns sandbox 01234567…".into()));
+
+    let message = PushMessage { title: Some("Shipped".into()), data: [("order".to_owned(), "42".to_owned())].into(), ..PushMessage::default() };
+    ferrotwin_push::push_received(message.clone(), 7);
+    for _ in 0..200 {
+        if phone.push.lock().unwrap().len() == 2 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(phone.push.lock().unwrap()[1], "finished 7 true");
+    assert_eq!(push.received_line(), "Received: Shipped, order 42 ×1");
+
+    ferrotwin_push::push_opened(message.clone());
+    ferrotwin_push::push_opened(message);
+    ferrotwin::task::settle();
+    assert_eq!(push.opened(), "Opened: Shipped, order 42");
+    assert_eq!(ferrotwin::navigation::stack().iter().filter(|s| *s == Push::ROUTE).count(), 1, "opened once");
+
+    push.unregister();
+    assert_eq!(phone.push.lock().unwrap()[2], "unregister");
 }

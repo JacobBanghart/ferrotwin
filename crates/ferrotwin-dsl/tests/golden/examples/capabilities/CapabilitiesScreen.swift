@@ -217,11 +217,22 @@ private struct CapabilitiesPart1: View {
                 TwinPhoto(path: store.photo, size: 96, shape: RoundedRectangle(cornerRadius: 12), label: "The picked photo")
                     .accessibilityIdentifier("caps-photo")
             }
-            Button("Buzz") {
-                store.model.buzz()
+            HStack(spacing: 8) {
+                Button("Buzz") {
+                    store.model.buzz()
+                }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("caps-buzz")
+                Button {
+                    store.model.openPush()
+                } label: {
+                    Text("Push notifications")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("caps-push")
             }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("caps-buzz")
             Text(store.haptic)
                 .accessibilityIdentifier("caps-haptic")
             Button("Send an event") {

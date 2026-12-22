@@ -420,6 +420,7 @@ ferrotwin-notifications = "=0.6.0"
 | `ferrotwin-location` | one fix, or fixes while the app is in front; asks "while using the app" (docs/reference/ferrotwin-location.md) | `[location] when-in-use-reason` |
 | `ferrotwin-web` | a web page in the system's in-app browser, the user staying in the app, or a web view in a screen (`Native("TwinWebView", …)`) with a bridge to Rust (docs/reference/ferrotwin-web.md) | — |
 | `ferrotwin-background` | Rust work while the app isn't open, when the system allows: perhaps never on iOS (docs/reference/ferrotwin-background.md) | `[background] jobs` |
+| `ferrotwin-push` | push notifications from the app's server, whose tap opens the app where the message says, and data for the app's Rust: APNs on iOS, Firebase on Android. The page has what the server sends each (docs/reference/ferrotwin-push.md) | `[push] firebase-project-id`, `firebase-app-id`, `firebase-api-key`, `android-channel`; optional `small-icon`; and ferrotwin-notifications' `ongoing-reason` |
 | `ferrotwin-http` | HTTP through the platform's client (or ureq + rustls with `rust`) | `[[http.pins]]` |
 | `ferrotwin-posthog` | PostHog analytics | — |
 | `ferrotwin-accessibility` | Android only: an accessibility service the user turns on; other apps' windows and node trees, actions, gestures, Back, the accessibility button (docs/reference/ferrotwin-accessibility.md) | `[accessibility] packages`, `description`, `accessibility-tool` |

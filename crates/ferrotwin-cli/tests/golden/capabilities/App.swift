@@ -4,6 +4,8 @@ import SwiftUI
 
 @main
 struct TwinApp: App {
+    @UIApplicationDelegateAdaptor(TwinAppDelegate.self) private var appDelegate
+
     init() {
         TwinPlatform.start(backup: false)
         TwinDialogs.install()
@@ -11,8 +13,10 @@ struct TwinApp: App {
         TwinContacts.install()
         TwinHaptics.install()
         TwinLocation.install()
+        TwinNotifications.install()
         TwinPhotos.install()
         TwinPostHog.install()
+        TwinPush.install()
         TwinSecure.install()
         TwinShare.install()
         TwinWeb.install()
@@ -84,8 +88,55 @@ struct TwinRoute: View {
         switch TwinNavigation.screen(key) {
         case "Capabilities":
             CapabilitiesScreen()
+        case "Push":
+            PushScreen()
         default:
             Text("No screen named \(key)")
         }
+    }
+}
+
+/// What UIKit tells only the application delegate, for a capability to hear: the
+/// `ios-delegate` in its `[package.metadata.ferrotwin]` names its `TwinApplicationDelegate`.
+@MainActor
+protocol TwinApplicationDelegate: AnyObject {
+    /// The device token of a registration for remote notifications.
+    func didRegisterForRemoteNotifications(deviceToken: Data)
+    func didFailToRegisterForRemoteNotifications(error: Error)
+    /// A remote notification for the app: true if it's this capability's, which then calls
+    /// `completion` once, when its work is done (iOS gives about 30 seconds); false leaves it
+    /// to the next.
+    func didReceiveRemoteNotification(_ userInfo: [AnyHashable: Any], completion: @escaping (UIBackgroundFetchResult) -> Void) -> Bool
+}
+
+/// Each call does nothing unless the capability implements it. The price: a misspelt method
+/// is a new one, never called, and the compiler doesn't say.
+extension TwinApplicationDelegate {
+    func didRegisterForRemoteNotifications(deviceToken: Data) {}
+    func didFailToRegisterForRemoteNotifications(error: Error) {}
+    func didReceiveRemoteNotification(_ userInfo: [AnyHashable: Any], completion: @escaping (UIBackgroundFetchResult) -> Void) -> Bool { false }
+}
+
+/// The app's delegate: each call to the capabilities' delegates, in their packages' name order.
+final class TwinAppDelegate: NSObject, UIApplicationDelegate {
+    private lazy var delegates: [TwinApplicationDelegate] = [TwinPush.delegate]
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        for delegate in delegates { delegate.didRegisterForRemoteNotifications(deviceToken: deviceToken) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        for delegate in delegates { delegate.didFailToRegisterForRemoteNotifications(error: error) }
+    }
+
+    /// The first delegate that takes the notification calls `completionHandler`; with none, it's
+    /// answered at once, as iOS requires.
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        for delegate in delegates where delegate.didReceiveRemoteNotification(userInfo, completion: completionHandler) { return }
+        completionHandler(.noData)
     }
 }

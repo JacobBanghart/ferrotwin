@@ -1,5 +1,17 @@
 # Remote push: `ferrotwin-push`
 
+**Built** as ferrotwin-push (#23); docs/reference/ferrotwin-push.md is what it does. Where it
+differs from this spec: on Android it registers by Firebase installation ID (`register()`,
+`onRegistered`, a message's `fid`), as FCM deprecated registration tokens in 25.1, so there's no
+`getToken`, `onNewToken` or `deleteToken`; no `firebase-sender-id` (Firebase reads it from the app
+ID); the channel's key is `[push] android-channel`; it depends on ferrotwin-notifications, for its
+Swift; the trait's methods are `register_device` and `unregister_device` (`register` is a C
+keyword, and UniFFI's C header names them); there's no `push_token`: `push_registered` is every
+token, and `on_token` hears only one that's new to the process; `wake.finish()` within 10 s, not
+20, which is what FCM gives `onMessageReceived`; ferrotwin-notifications' Swift has two hooks,
+`remotePresented` and `remoteOpened`, for remote notifications only. FCM's broadcast can be faked
+after all, by root on a Google APIs emulator, and `flows/push.sh` does.
+
 **Size:** L: the Android side (M), the iOS side (M), and a hook in
 ferrotwin-notifications (S). **Depends on:** G1, G2, G3 (built); ferrotwin-notifications (channels, the
 permission, the iOS delegate). **Route parameters (`#[param]`, built):**
@@ -232,11 +244,12 @@ server authors need most.
 - [x] G1 (#26), G2 (#27), G3 (#28) built, with CLI tests, and apps without push unchanged (goldens).
 - [ ] `register` returns a token on an Android emulator with Play services and a Firebase test
       project, and on an iOS simulator.
-- [ ] A notification sent in front, in the background and to a killed app shows, and its tap
-      reaches `on_opened` with the data, on both (iOS via `simctl push`).
-- [ ] A data message reaches `on_message` with the app in the background on Android; a
-      `content-available` one on iOS (device, when available).
-- [ ] ferrotwin-notifications' alerts and their taps work exactly as before (examples/notes flows
+- [x] A notification sent in front, in the background and to a killed app shows, and its tap
+      reaches `on_opened` with the data, on both (`flows/push.sh`, the messages faked).
+- [x] A data message reaches `on_message` with the app in the background on Android.
+- [ ] A `content-available` one on iOS: needs a device (the simulator makes a background fetch of it,
+      without the message).
+- [x] ferrotwin-notifications' alerts and their taps work exactly as before (examples/notes flows
       pass unchanged).
-- [ ] Unit tests, example, flows, reference page (setup for Firebase and APNs, both payloads),
+- [x] Unit tests, example, flows, reference page (setup for Firebase and APNs, both payloads),
       CHANGELOG per the definition of done.

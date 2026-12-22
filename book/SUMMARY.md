@@ -21,6 +21,7 @@
     - [ferrotwin-location](docs/reference/ferrotwin-location.md)
     - [ferrotwin-microphone](docs/reference/ferrotwin-microphone.md)
     - [ferrotwin-notification-listener](docs/reference/ferrotwin-notification-listener.md)
+    - [ferrotwin-push](docs/reference/ferrotwin-push.md)
     - [ferrotwin-secure](docs/reference/ferrotwin-secure.md)
     - [ferrotwin-share](docs/reference/ferrotwin-share.md)
     - [ferrotwin-sms](docs/reference/ferrotwin-sms.md)
