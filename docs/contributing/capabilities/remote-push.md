@@ -1,8 +1,8 @@
 # Remote push: `ferrotwin-push`
 
-**Size:** L: G1, G2, G3 (S each), the Android side (M), the iOS side (M), and a hook in
-ferrotwin-notifications (S). **Depends on:** G1, G2, G3; ferrotwin-notifications (channels, the
-permission, the iOS delegate); a decision on FCM for iOS (below). **Route parameters (`#[param]`, built):**
+**Size:** L: the Android side (M), the iOS side (M), and a hook in
+ferrotwin-notifications (S). **Depends on:** G1, G2, G3 (built); ferrotwin-notifications (channels, the
+permission, the iOS delegate). **Route parameters (`#[param]`, built):**
 a tapped push usually opens a screen for one thing, which needs a route with a parameter.
 **Signing (`[ios]`, built):** a push entitlement needs a provisioning profile with Push
 Notifications.
@@ -14,18 +14,20 @@ background, the OS shows it; in front, the app's banner shows too), and tapping 
 where the message says. If it's data, the app's Rust gets it, in front or woken briefly in the
 background, as far as each platform allows.
 
-## A decision first: one push service or two
+## One push service or two
 
-| | **A. APNs on iOS, FCM on Android** (recommended) | **B. FCM on both** |
+**Decided: A** (K1 in docs/decisions.md). B's iOS side comes later as an opt-in (#67).
+
+| | **A. APNs on iOS, FCM on Android** | **B. FCM on both** |
 |---|---|---|
 | iOS client | the OS's own (`registerForRemoteNotifications`) | Firebase's SDK (Messaging, through Swift Package Manager), which swizzles the app delegate or needs G3 anyway |
 | App size on iOS | nothing added | Firebase Core and Messaging, several MB |
 | Server | two APIs: APNs (a `.p8` key, HTTP/2) and FCM HTTP v1 (a service account) | one API: FCM HTTP v1, with the APNs key uploaded to Firebase |
 | Fits ferrotwin | the platform's own, as every other capability | an SDK where the OS has the thing |
 
-We recommend **A**: no SDK on iOS, and the token's `service` field tells the server which API to
+Why **A**: no SDK on iOS, and the token's `service` field tells the server which API to
 use. Many teams pick **B** for the single server API, and the Rust API below works for either: only
-`PushToken.service` changes. Record the choice in docs/decisions.md before building.
+`PushToken.service` changes.
 
 ## Proposed Rust API
 
@@ -166,9 +168,8 @@ the CLI writes `implementation("…")`, so no BoM)
 - Taps: through ferrotwin-notifications' delegate hook (above). The message is the response's
   `userInfo` minus `aps`; `title`/`body` come from `aps.alert`.
 - **Entitlement `aps-environment`** = `development` or `production`: a string, so **G2**. Debug
-  builds use development; App Store builds use production. Work out how the value
-  follows the build and the provisioning profile; we believe Xcode's export for the App Store sets
-  it from the distribution profile, but check.
+  builds use development; App Store builds use production. G2's
+  `{ debug = "development", release = "production" }` writes each (capabilities.md, `ios-entitlements`).
 - **`UIBackgroundModes` = `remote-notification`** for background data pushes: **G1**.
 
 ## Permissions, manifest, entitlements, store review
@@ -227,8 +228,8 @@ server authors need most.
 
 ## Acceptance criteria
 
-- [ ] The owner's decision (A or B) recorded in docs/decisions.md.
-- [ ] G1, G2, G3 built, with CLI tests, and apps without push unchanged (goldens).
+- [x] The owner's decision (A or B) recorded in docs/decisions.md (K1).
+- [x] G1 (#26), G2 (#27), G3 (#28) built, with CLI tests, and apps without push unchanged (goldens).
 - [ ] `register` returns a token on an Android emulator with Play services and a Firebase test
       project, and on an iOS simulator.
 - [ ] A notification sent in front, in the background and to a killed app shows, and its tap

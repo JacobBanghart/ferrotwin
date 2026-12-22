@@ -1,7 +1,7 @@
 # Maps: `ferrotwin-maps`
 
-**Size:** L (after G4). **Depends on:** G4 (views a capability ships); the owner's choice of map
-SDK (below); ferrotwin-location for the user's own dot (its permission). **Route parameters
+**Size:** L. **Depends on:** G4 (views a capability ships, built);
+ferrotwin-location (built) for the user's own dot (its permission). **Route parameters
 (`#[param]`, built):** tapping a place usually opens its screen, which needs a route with a parameter.
 **URL images (`Image(url:)`, built):** not needed: markers use the platform's own pins.
 
@@ -13,7 +13,7 @@ the camera, sets the pins, and hears which one was selected.
 
 ## Which map, and why
 
-| | **MapKit on iOS + Google Maps on Android** (recommended) | **MapLibre on both** |
+| | **MapKit on iOS + Google Maps on Android** (decided) | **MapLibre on both** |
 |---|---|---|
 | What the user sees | each platform's own map, the one they know | the same map on both |
 | SDK | iOS: SwiftUI `Map` (iOS 17 API, matching ferrotwin's target), in the OS. Android: `com.google.maps.android:maps-compose` over `play-services-maps` | MapLibre Native (Android, iOS); Compose and SwiftUI wrappers are community projects |
@@ -22,10 +22,10 @@ the camera, sets the pins, and hears which one was selected.
 | Fits ferrotwin | yes: the platform's own, as its widgets are (docs/how-it-works.md, "How it differs") | a look of its own, as Flutter takes |
 | Size | iOS nothing; Android Play services' maps module | MapLibre Native on both, several MB each |
 
-**Recommendation: MapKit and Google Maps (maps-compose).** It's what a hand-written app would use
+**Decided: MapKit and Google Maps (maps-compose)** (K2 in docs/decisions.md). It's what a hand-written app would use
 on each platform, and it's ferrotwin's principle that the platform draws. MapLibre is the choice for
 an app that needs identical maps, offline tiles or no Google dependency; the API below doesn't
-change with it. Record the choice in docs/decisions.md.
+change with it.
 
 ## In a screen
 
@@ -169,8 +169,9 @@ live in Rust too, keyed by name, replaced on the next `on_select` for that name.
 
 ## Acceptance criteria
 
-- [ ] The owner's choice of SDK recorded in docs/decisions.md.
-- [ ] G4 built, with CLI tests: the CLI finds `TwinMap` in the capability, imports it in the
+- [x] The owner's choice of SDK recorded in docs/decisions.md (K2).
+- [x] G4 built (#29), with CLI tests.
+- [ ] The CLI finds `TwinMap` in the capability, imports it in the
       generated Kotlin, and apps without it are unchanged.
 - [ ] Markers, camera moves, fit, selection both ways, and the camera callback work on both.
 - [ ] The same `MapCamera` shows about the same area on both: the example's place 3 at

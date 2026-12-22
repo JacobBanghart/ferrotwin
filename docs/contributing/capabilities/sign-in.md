@@ -1,8 +1,9 @@
 # Sign-in: `ferrotwin-auth`
 
-**Size:** L, in three parts: OIDC/OAuth core (M), Google (M), Sign in with Apple (S after G2).
-**Depends on:** ferrotwin-http (the token requests), G2 (Apple's entitlement), G1 (only if the iOS
-GoogleSignIn SDK is chosen; this spec avoids it). **Recommended with:** secure storage, to keep the
+**Size:** L, in three parts: OIDC/OAuth core (M), Google (M), Sign in with Apple (S).
+**Depends on**, all built: ferrotwin-http (the token requests), G2 (Apple's entitlement; #69 needs it
+optional, below), G1 (only for
+the opt-in GoogleSignIn SDK on iOS). **Recommended with:** ferrotwin-secure (built), to keep the
 refresh token. **Testing on iOS devices:** a build signed through `[ios]` with the Sign in with Apple
 capability.
 
@@ -140,7 +141,8 @@ pub trait AuthPlatform: Send + Sync {
     fn browse(&self, id: u64, url: String, callback_scheme: String, ephemeral: bool);
     fn apple(&self, id: u64, email: bool, full_name: bool, hashed_nonce: Option<String>);
     fn apple_state(&self, id: u64, user: String);
-    /// Android: Credential Manager. iOS: never called (Rust does Google as OIDC through browse).
+    /// Android: Credential Manager. iOS: only with the opt-in GoogleSignIn SDK (#68);
+    /// without it, Rust does Google as OIDC through browse.
     fn google(&self, id: u64, server_client_id: String, nonce: Option<String>);
     fn google_sign_out(&self);
 }
@@ -186,8 +188,9 @@ Tokens are the app's to keep: the reference page shows `ferrotwin_secure::set_st
   reversed client id), PKCE, then the token request without a secret (an iOS client is public). The
   id token's audience is the iOS client. Pass `server_client_id` as `audience`, or have the
   server accept both audiences; check Google's current guidance when you build it. The
-  alternative is the GoogleSignIn-iOS SDK, which needs `GIDClientID` in Info.plist (G1), a URL type,
-  and `handle(url)` in the app's `onOpenURL`. That's more plumbing for the same token.
+  GoogleSignIn-iOS SDK comes later as an opt-in (#68). It needs `GIDClientID` in Info.plist (G1), a URL type,
+  and `handle(url)` in the app's `onOpenURL`. That's more plumbing for the same token, so
+  it isn't the default.
 - The Google Cloud console needs an Android OAuth client per signing key: debug, upload and **Play
   App Signing's** SHA-1. The last is the usual reason it works locally and not from Play. The
   reference page says so.
@@ -211,8 +214,9 @@ Tokens are the app's to keep: the reference page shows `ferrotwin_secure::set_st
 - Android: `INTERNET` (the runtime's app has it; declare it anyway), `<queries>` (above), the
   fallback redirect activity, placeholder `ferrotwinAuthScheme` from `[auth] redirect-scheme`.
 - iOS: G2's `com.apple.developer.applesignin`, only when Apple is used. That means the entitlement
-  is per app, not per capability, which G2's design must allow (a ferrotwin.toml switch, `[auth]
-  apple = true`).
+  is per app, not per capability, and G2's `{ setting = … }` is required of every app
+  that has the capability: this needs one written only when the app asks
+  (`[auth] apple = true`).
 - **App Store 4.8 (Login Services):** an app that offers a third-party login for its primary
   account must also offer Sign in with Apple or an equivalent privacy-focused option. Check the
   guideline's current text.
@@ -277,15 +281,15 @@ Tokens are the app's to keep: the reference page shows `ferrotwin_secure::set_st
       is refused.
 - [ ] Google: an id token whose audience the docs name, on an emulator with a Google account
       (manual).
-- [ ] Apple: a credential on a simulator or device signed in to an Apple ID (manual, after G2);
+- [ ] Apple: a credential on a simulator or device signed in to an Apple ID (manual);
       `apple_state` reports `Authorized`, then `Revoked` after removing the app in Settings ›
       Apple ID › Sign in with Apple.
 - [ ] No client secret anywhere in the app; no web view; no token kept by the crate.
 - [ ] Unit tests (most of the logic), example, flow, reference page (with the console setup for
       Google and Apple), CHANGELOG per the definition of done.
 
-## Open questions for the owner
+## Decided (docs/decisions.md)
 
-- Google on iOS through OIDC (recommended) or the GoogleSignIn SDK?
-- Ship Apple and Google in the first version, or OIDC first and the two providers as follow-ups
-  (recommended: OIDC first; it's the core and needs no account to test)?
+- Google on iOS goes through OIDC. The GoogleSignIn SDK follows as an opt-in (K4, #68).
+- OIDC ships first (#20): it's the core and needs no account to test. Google (#68) and Apple (#69)
+  follow (K5).

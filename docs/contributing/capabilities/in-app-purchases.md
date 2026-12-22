@@ -1,6 +1,6 @@
 # In-app purchases: `ferrotwin-store`
 
-**Size:** L. **Depends on:** G8 (StoreKit testing); a server of the app's own for verification (not ferrotwin's);
+**Size:** L. **Depends on:** G8 (StoreKit testing, built); a server of the app's own for verification (not ferrotwin's);
 a StoreKit configuration in the generated scheme, and signing (`[ios]`); store accounts
 for anything beyond the fake and Xcode's StoreKit testing. **Last in the suggested order:** the
 most account setup and the least testable without it.
