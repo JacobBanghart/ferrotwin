@@ -22,6 +22,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Fixed
 
+- ferrotwin-notifications: on Android an app opened again from Recents, after its activity had finished, no longer hears the last tapped alert a second time.
 - ferrotwin-photos: iOS's pick is square on iOS 26.5's simulator too, whose image picker gave back the whole photo (256 x 192 for a 4:3 one capped at 256): when the edited image isn't square, the original is cut to the editor's crop rectangle (or, with none, to the photo's centre square), so a picked photo comes back square, as on Android (#59). On iOS a `max_side` of 0 is taken as no cap (it failed the pick).
 - `Catalog::build` looks each key up in a map of a locale's entries instead of scanning them, so a catalog made at runtime builds in near-linear time, not quadratic (a key's first entry still wins, and a key a locale lacks is still empty there) (#53).
 - ferrotwin-photos: Android's square cropper is in the app's colors instead of its library's (a white page around the photo, a grey toolbar, a light band behind the status bar in dark mode): its page, bars and toolbar are the theme's `background` and its icons and text `twin_text`, in the mode the app shows, and the bars' icons follow the background's lightness. Its activity's theme is `Theme.FerrotwinPhotos.Crop` (was AppCompat's DayNight), and the crate depends on AppCompat 1.7.0 itself, the version the cropper already brought. Apps change nothing; the crop button's id (`crop_image_menu_crop`) is the same.

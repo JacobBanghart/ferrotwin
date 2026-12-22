@@ -5,15 +5,22 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.installations.FirebaseInstallations
@@ -32,6 +39,7 @@ import uniffi.ferrotwin_push.pushFailed
 import uniffi.ferrotwin_push.pushOpened
 import uniffi.ferrotwin_push.pushReceived
 import uniffi.ferrotwin_push.pushRegistered
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -71,16 +79,26 @@ object TwinPush {
                     .build()
                 FirebaseApp.initializeApp(application, options)
             }
+            // The app ID has the sender's (1:<sender>:android:…). Without one, Firebase Messaging's
+            // register throws on a thread of its own, and nobody would be answered.
+            if (setting("dev.ferrotwin.push.APP").split(":").getOrNull(1).isNullOrEmpty()) {
+                problem = PushError.NotConfigured("[push] firebase-app-id isn't a Firebase app ID (1:<number>:android:<id>)")
+            }
         } catch (e: RuntimeException) {
             problem = PushError.NotConfigured(e.toString())
         }
         installPushPlatform(Adapter)
         TwinRuntime.onIntent(::tapped)
-        // The app registered at an earlier launch: again now, so Rust hears the token.
+        // The app registered at an earlier launch: again now, so Rust hears the token. Or it
+        // unregistered, and Firebase never heard (no network): again now.
         if (problem == null) {
             TwinStart.post {
                 try {
-                    if (FirebaseMessaging.getInstance().isAutoInitEnabled) Adapter.registerDevice()
+                    if (FirebaseMessaging.getInstance().isAutoInitEnabled) {
+                        Adapter.registerDevice()
+                    } else if (prefs().getBoolean(UNREGISTERING, false)) {
+                        Adapter.unregisterDevice()
+                    }
                 } catch (e: RuntimeException) {
                     pushFailed(PushError.Failed(e.toString()))
                 }
@@ -88,7 +106,22 @@ object TwinPush {
         }
     }
 
+    private fun prefs(): SharedPreferences = application.getSharedPreferences("ferrotwin-push", Context.MODE_PRIVATE)
+
     private object Adapter : PushPlatform {
+        /**
+         * Firebase's registering and unregistering, one after the other as the app asked. Left to
+         * itself Firebase runs both at once: an unregister still on its way would undo the register
+         * after it, and miss one before it.
+         */
+        private var last: Task<Void?> = Tasks.forResult(null)
+
+        /** Which register or unregister was the last: what an earlier one comes to is no news. */
+        private val asked = AtomicLong()
+
+        @Synchronized
+        private fun next(step: () -> Task<Void?>): Task<Void?> = last.continueWithTask { step() }.also { last = it }
+
         override fun registerDevice() {
             problem?.let { return pushFailed(it) }
             try {
@@ -102,11 +135,14 @@ object TwinPush {
                 } catch (e: IllegalArgumentException) {
                     return pushFailed(PushError.NotConfigured(e.message ?: e.toString()))
                 }
+                val ask = asked.incrementAndGet()
                 val messaging = FirebaseMessaging.getInstance()
                 // Kept across launches, and what install reads.
                 messaging.isAutoInitEnabled = true
-                // The ID comes to the service's onRegistered.
-                messaging.register().addOnFailureListener { pushFailed(PushError.Failed(it.toString())) }
+                prefs().edit().remove(UNREGISTERING).apply()
+                // The ID comes to the service's onRegistered. Unregistered since: Rust has answered.
+                next { if (messaging.isAutoInitEnabled) messaging.register() else Tasks.forResult(null) }
+                    .addOnFailureListener { if (asked.get() == ask) pushFailed(PushError.Failed(it.toString())) }
             } catch (e: RuntimeException) {
                 pushFailed(PushError.Failed(e.toString()))
             }
@@ -115,9 +151,14 @@ object TwinPush {
         override fun unregisterDevice() {
             if (problem != null) return
             try {
+                val ask = asked.incrementAndGet()
                 val messaging = FirebaseMessaging.getInstance()
                 messaging.isAutoInitEnabled = false
-                messaging.unregister().addOnFailureListener { Log.w("ferrotwin", "Unregistering from push failed", it) }
+                // Until Firebase has it: without a network, at a later launch (install).
+                prefs().edit().putBoolean(UNREGISTERING, true).apply()
+                next { messaging.unregister() }
+                    .addOnSuccessListener { if (asked.get() == ask) prefs().edit().remove(UNREGISTERING).apply() }
+                    .addOnFailureListener { Log.w("ferrotwin", "Unregistering from push failed: again at the next launch", it) }
             } catch (e: RuntimeException) {
                 Log.w("ferrotwin", "Unregistering from push failed", e)
             }
@@ -128,16 +169,16 @@ object TwinPush {
         }
     }
 
-    /** Off the main thread: [message] to Rust, until it's done or [WAIT_S] have passed. */
-    internal fun received(message: RemoteMessage) {
+    /** Off the main thread: [message] to Rust, until it's done or [until] (elapsedRealtime) has come. */
+    internal fun received(message: RemoteMessage, until: Long) {
         val id = nextWake.getAndIncrement()
         val done = CountDownLatch(1)
         wakes[id] = done
         val notification = message.notification
         pushReceived(PushMessage(message.messageId, message.data, notification?.title, notification?.body), id.toULong())
-        if (!done.await(WAIT_S, TimeUnit.SECONDS)) {
+        if (!done.await(until - SystemClock.elapsedRealtime(), TimeUnit.MILLISECONDS)) {
             wakes.remove(id)
-            Log.w("ferrotwin", "A push wasn't finished in $WAIT_S s")
+            Log.w("ferrotwin", "A push wasn't finished in ${WAIT_MS / 1000} s")
         }
     }
 
@@ -153,11 +194,14 @@ object TwinPush {
             putBundle(DATA, Bundle().apply { message.data.forEach(::putString) })
         }
         val launch = application.packageManager.getLaunchIntentForPackage(application.packageName) ?: return
-        launch.putExtra(OPENED, opened).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        // A request code of its own: two notifications' intents differ only in their extras.
-        val tap = PendingIntent.getActivity(
-            application, nextWake.getAndIncrement().toInt(), launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        // CLEAR_TOP, as Firebase's own: back to the app's screens from another over them (a photo picker).
+        launch.putExtra(OPENED, opened)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        // Android takes two intents that differ only in their extras for one, and gives both the
+        // later one's: this one's data is its own, from another push's (an earlier process's too)
+        // and from ferrotwin-notifications' alerts'.
+        launch.data = Uri.fromParts("ferrotwin-push", UUID.randomUUID().toString(), null)
+        val tap = PendingIntent.getActivity(application, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val icon = notification.icon?.let { application.resources.getIdentifier(it, "drawable", application.packageName) } ?: 0
         val built = NotificationCompat.Builder(application, channelFor(notification.channelId))
             .setSmallIcon(if (icon != 0) icon else R.drawable.twin_push)
@@ -173,6 +217,7 @@ object TwinPush {
 
     /** The message's channel, or [channel], or if the app has created neither, one like Firebase's own. */
     private fun channelFor(named: String?): String {
+        if (Build.VERSION.SDK_INT < 26) return named ?: channel // No channels before Android 8.
         val manager = application.getSystemService(NotificationManager::class.java)
         listOfNotNull(named, channel).firstOrNull { it.isNotEmpty() && manager.getNotificationChannel(it) != null }?.let { return it }
         Log.w("ferrotwin", "No notification channel ${named ?: channel}: create it with ferrotwin_notifications::channel in the app's start")
@@ -183,6 +228,8 @@ object TwinPush {
 
     /** The app opened with [intent]: if a notification of the server's did it, Rust hears, once. */
     private fun tapped(intent: Intent) {
+        // Opened again from Recents, with the intent of a tap that Rust has heard.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val shown = intent.getBundleExtra(OPENED)
         if (shown != null) {
             intent.removeExtra(OPENED)
@@ -206,8 +253,10 @@ object TwinPush {
         pushOpened(PushMessage(message.messageId, message.data, null, null))
     }
 
-    /** What Firebase gives onMessageReceived is about 10 seconds. */
-    private const val WAIT_S = 9L
+    /** What Firebase gives onMessageReceived is about 10 seconds, the app's start included. */
+    internal const val WAIT_MS = 9_000L
+    /** The app has unregistered, and Firebase hasn't said it's done. */
+    private const val UNREGISTERING = "unregistering"
     private const val FALLBACK = "ferrotwin-push"
     private const val FCM_ID = "google.message_id"
     private const val OPENED = "dev.ferrotwin.push.OPENED"
@@ -220,16 +269,15 @@ object TwinPush {
 /** Firebase's messages and registrations, on a thread of its own. */
 class TwinMessagingService : FirebaseMessagingService() {
     override fun onRegistered(installationId: String) {
-        // Told late, after an unregister.
-        if (!FirebaseMessaging.getInstance().isAutoInitEnabled) return
         pushRegistered(PushToken(PushService.FCM, installationId, false))
     }
 
     /** Any message with the app in front; otherwise one without a notification. */
     override fun onMessageReceived(message: RemoteMessage) {
+        val until = SystemClock.elapsedRealtime() + TwinPush.WAIT_MS
         // The process may have started for this: the app's start sets who hears it.
         TwinStart.await()
         TwinPush.show(message)
-        TwinPush.received(message)
+        TwinPush.received(message, until)
     }
 }

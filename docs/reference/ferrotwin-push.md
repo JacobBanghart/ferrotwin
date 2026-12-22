@@ -70,7 +70,8 @@ ferrotwin_push::unregister();
 
 - `register(answer)`: registers this phone and answers on the UI thread with a `PushToken` or a
   `PushError`. **Nothing registers before the app's first `register`**; after it, each launch
-  registers again by itself. It asks the user nothing: data needs no permission, and a notification
+  registers again by itself, also when it answered `Failed` (no network), and `on_token` hears the
+  token once there is one. It asks the user nothing: data needs no permission, and a notification
   needs `ferrotwin_notifications::request_permission`.
 - `on_token(handler)`: the phone's token, each time it's new to the process: after `register`, at
   each launch after that, and when the service replaces it. Send it to the server every time, in
@@ -91,7 +92,8 @@ ferrotwin_push::unregister();
   platform installed), `NotConfigured { message }` (iOS: signed without the entitlement; Android:
   a setting that can't be one, such as a mistyped API key), `Failed { message }` (no network, or a Firebase project
   that doesn't exist). With no network iOS doesn't fail: it answers once there is one.
-- `unregister()`: no more pushes to this phone, and no registering at launch. Tell the server too.
+- `unregister()`: no more pushes to this phone, and no registering at launch. Tell the server too:
+  with no network, Android tells Firebase at a later launch, and messages arrive until then.
 
 ## What the server sends
 
@@ -146,6 +148,8 @@ and FCM with no `notification`:
 - FCM's `data` values must be text.
 - A token that no longer works: APNs answers `410 Unregistered`, FCM `404 UNREGISTERED`. Forget it.
   APNs' `400 BadDeviceToken` is most often a sandbox token sent to production, or the reverse.
+- Leave out FCM's `click_action` (no screen of the app's answers to it, so the tap does nothing) and
+  `title_loc_key`/`body_loc_key` (Android's own string resources): send the text.
 - A message can come twice, or late, or not at all: treat it as a hint, and fetch what matters.
 
 ## What each platform does
@@ -165,7 +169,13 @@ Make the channels in `start`. If the app made neither the message's channel nor 
 notification shows on a plain one named after the app, and the log says so.
 
 A tapped push and a tapped alert of ferrotwin-notifications don't mix: this crate's `on_opened`
-hears the server's, `ferrotwin_notifications::on_opened` the app's own.
+hears the server's, `ferrotwin_notifications::on_opened` the app's own. An app that watches an earlier
+version's keys with `on_legacy_opened` shouldn't name one the server still sends: on Android that
+handler takes it from the push.
+
+**Treat a tap's data as a link, not an order.** On Android another app on the phone can open this one
+with any data in it, as with every app on Firebase. Open the screen it names, and let the app and the
+user do the rest: don't pay, delete or sign in because `on_opened` said so.
 
 ## What it doesn't do
 
@@ -207,7 +217,9 @@ ferrotwin::task::settle();                                                   // 
 
 Without a server, on examples/capabilities (its `flows/push.sh` does both):
 
-- **iOS simulator**: `xcrun simctl push <udid> <bundle id> payload.apns`, with the JSON above.
+- **iOS simulator**: `xcrun simctl push <udid> <bundle id> payload.apns`, with the JSON above: a
+  notification, not data. The simulator turns a push with `content-available` into a background fetch
+  without the message (Apple's FB7625283), so `on_message` for one needs an iPhone.
 - **Android emulator** with a Google APIs image (not Google Play: it takes root): `adb root`, then
   send FCM's own broadcast, `adb shell am broadcast -a com.google.android.c2dm.intent.RECEIVE
   -p <app id> --es google.message_id 1 --es from 0 --es order 41`, and for a notification also

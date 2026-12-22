@@ -75,7 +75,8 @@ pub struct PushMessage {
 /// Why there's no token.
 #[derive(uniffi::Enum, Clone, Debug, PartialEq, Eq)]
 pub enum PushError {
-    /// This phone can't: no Google Play services (Android), or no platform installed.
+    /// This phone can't: no Google Play services (Android), a simulator that can't register (iOS),
+    /// or no platform installed.
     Unavailable,
     /// The build isn't set up for push: iOS signed without the Push Notifications entitlement,
     /// Android without a Firebase project's settings.
@@ -150,6 +151,8 @@ struct Tokens {
     last: Option<(PushToken, bool)>,
     /// The calls to [`register`] not answered yet.
     asking: Vec<Answer>,
+    /// [`unregister`] was the last thing asked: a token still on its way is too late.
+    unregistered: bool,
 }
 
 struct Opened {
@@ -159,7 +162,7 @@ struct Opened {
 }
 
 static PLATFORM: RwLock<Option<Arc<dyn PushPlatform>>> = RwLock::new(None);
-static TOKENS: Mutex<Tokens> = Mutex::new(Tokens { handle: None, last: None, asking: Vec::new() });
+static TOKENS: Mutex<Tokens> = Mutex::new(Tokens { handle: None, last: None, asking: Vec::new(), unregistered: false });
 static OPENED: Mutex<Opened> = Mutex::new(Opened { handle: None, waiting: Vec::new() });
 static MESSAGES: Mutex<Option<OnMessage>> = Mutex::new(None);
 
@@ -174,7 +177,8 @@ fn platform() -> Option<Arc<dyn PushPlatform>> {
 }
 
 /// Registers this phone for the app's pushes and answers with its token, on the UI thread, never
-/// before this returns. The app registers again by itself at each launch from here on. Asks the
+/// before this returns. The app registers again by itself at each launch from here on, after a
+/// `Failed` too, and [`on_token`] hears what comes of it. Asks the
 /// user nothing: a notification shows only once they've allowed them
 /// (`ferrotwin_notifications::request_permission`).
 ///
@@ -185,7 +189,11 @@ pub fn register(answer: impl FnOnce(Result<PushToken, PushError>) + Send + 'stat
         ferrotwin::task::on_main(move || answer(Err(PushError::Unavailable)));
         return;
     };
-    TOKENS.lock().unwrap_or_else(PoisonError::into_inner).asking.push(Box::new(answer));
+    {
+        let mut tokens = TOKENS.lock().unwrap_or_else(PoisonError::into_inner);
+        tokens.asking.push(Box::new(answer));
+        tokens.unregistered = false;
+    }
     platform.register_device();
 }
 
@@ -230,12 +238,14 @@ pub fn on_message(handle: impl Fn(PushMessage, PushWake) + Send + Sync + 'static
 }
 
 /// Stops the app's pushes to this phone, and registering at launch (a user who signs out). Tell
-/// the server too: its token no longer works. A [`register`] still waiting is answered `Failed`.
+/// the server too: its token no longer works. With no network Android tells Firebase at a later
+/// launch, and until then the server's messages still arrive. A [`register`] still waiting is answered `Failed`.
 pub fn unregister() {
     let asking = {
         let mut tokens = TOKENS.lock().unwrap_or_else(PoisonError::into_inner);
         // The next one is new, even if the service gives the same.
         tokens.last = None;
+        tokens.unregistered = true;
         std::mem::take(&mut tokens.asking)
     };
     answer_all(asking, &Err(PushError::Failed { message: "unregistered".into() }));
@@ -249,6 +259,9 @@ pub fn unregister() {
 #[uniffi::export]
 pub fn push_registered(token: PushToken) {
     let mut tokens = TOKENS.lock().unwrap_or_else(PoisonError::into_inner);
+    if tokens.unregistered {
+        return;
+    }
     let asking = std::mem::take(&mut tokens.asking);
     // A platform reports one token more than once (each launch, each register): only a new one is news.
     if tokens.last.as_ref().is_none_or(|(last, _)| *last != token) {
@@ -345,7 +358,7 @@ mod tests {
     fn phone() -> Arc<Phone> {
         let phone = Arc::new(Phone::default());
         install_push_platform(phone.clone());
-        *TOKENS.lock().unwrap_or_else(PoisonError::into_inner) = Tokens { handle: None, last: None, asking: Vec::new() };
+        *TOKENS.lock().unwrap_or_else(PoisonError::into_inner) = Tokens { handle: None, last: None, asking: Vec::new(), unregistered: false };
         *OPENED.lock().unwrap_or_else(PoisonError::into_inner) = Opened { handle: None, waiting: Vec::new() };
         *MESSAGES.lock().unwrap_or_else(PoisonError::into_inner) = None;
         ferrotwin::task::settle();
@@ -436,8 +449,13 @@ mod tests {
         push_registered(token("b"));
         ferrotwin::task::settle();
         assert_eq!(*seen.lock().unwrap(), ["a", "b"], "the same again isn't news");
-        // Signed out and in again: the server has forgotten it, so the same one is news.
+        // Signed out: one still on its way is too late.
         unregister();
+        push_registered(token("c"));
+        ferrotwin::task::settle();
+        assert_eq!(*seen.lock().unwrap(), ["a", "b"], "nothing after unregister");
+        // And in again: the server has forgotten it, so the same one is news.
+        register(|_| {});
         push_registered(token("b"));
         ferrotwin::task::settle();
         assert_eq!(*seen.lock().unwrap(), ["a", "b", "b"]);

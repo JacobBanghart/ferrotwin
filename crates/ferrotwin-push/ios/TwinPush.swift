@@ -15,7 +15,7 @@ enum TwinPush {
         TwinNotifications.remotePresented = { notification in
             // With content-available too, the application's delegate gets it as well: not twice.
             guard !contentAvailable(notification.request.content.userInfo) else { return }
-            adapter.received(notification.request.content.userInfo, completion: nil)
+            pushReceived(message: message(notification.request.content.userInfo), wakeId: adapter.wake(nil))
         }
         TwinNotifications.remoteOpened = { response in
             pushOpened(message: message(response.notification.request.content.userInfo))
@@ -27,8 +27,6 @@ enum TwinPush {
     @MainActor
     final class Delegate: TwinApplicationDelegate {
         func didRegisterForRemoteNotifications(deviceToken: Data) {
-            // Told late, after an unregister.
-            guard UserDefaults.standard.bool(forKey: Adapter.wanted) else { return }
             let token = deviceToken.map { String(format: "%02x", $0) }.joined()
             pushRegistered(token: PushToken(service: .apns, token: token, sandbox: TwinPush.sandbox()))
         }
@@ -44,8 +42,9 @@ enum TwinPush {
         }
 
         func didReceiveRemoteNotification(_ userInfo: [AnyHashable: Any], completion: @escaping (UIBackgroundFetchResult) -> Void) -> Bool {
-            // After the app's start, which says who hears it.
-            TwinStart.afterStart { TwinPush.adapter.received(userInfo, completion: completion) }
+            // iOS's time runs from now; Rust hears after the app's start, which says who listens.
+            let id = TwinPush.adapter.wake(completion)
+            TwinStart.afterStart { pushReceived(message: TwinPush.message(userInfo), wakeId: id) }
             return true
         }
     }
@@ -70,8 +69,8 @@ enum TwinPush {
             DispatchQueue.main.async { UIApplication.shared.unregisterForRemoteNotifications() }
         }
 
-        /// A message to Rust; `completion` hears when it's done, or when the time is up.
-        func received(_ userInfo: [AnyHashable: Any], completion: ((UIBackgroundFetchResult) -> Void)?) {
+        /// The id a message goes to Rust with; `completion` hears when it's done, or when the time is up.
+        func wake(_ completion: ((UIBackgroundFetchResult) -> Void)?) -> UInt64 {
             lock.lock()
             let id = nextWake
             nextWake += 1
@@ -80,7 +79,7 @@ enum TwinPush {
             if completion != nil {
                 DispatchQueue.main.asyncAfter(deadline: .now() + Self.waitS) { self.finished(wakeId: id, newData: false) }
             }
-            pushReceived(message: TwinPush.message(userInfo), wakeId: id)
+            return id
         }
 
         func finished(wakeId: UInt64, newData: Bool) {
@@ -110,7 +109,8 @@ enum TwinPush {
     /// Text as it is, anything else as JSON (`42`, `true`, `{"a":1}`).
     private static func text(_ value: Any) -> String {
         if let text = value as? String { return text }
-        guard let json = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys]) else { return "\(value)" }
+        guard JSONSerialization.isValidJSONObject([value]),
+              let json = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys]) else { return "\(value)" }
         return String(decoding: json, as: UTF8.self)
     }
 

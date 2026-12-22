@@ -8,25 +8,47 @@ appId: dev.ferrotwin.capabilities
     when:
       platform: Android
     commands:
-      - swipe:
-          start: 50%, 1%
-          end: 50%, 80%
+      # The shade; again if a banner had the swipe.
+      - repeat:
+          times: 6
+          while:
+            notVisible: "Arrived"
+          commands:
+            - swipe:
+                start: 50%, 1%
+                end: 50%, 80%
       - extendedWaitUntil:
           visible: "Arrived"
           timeout: 30000
       - tapOn: "Arrived"
+      # No title: the one Firebase showed, whose tap says only the data (the app's own has it).
+      - extendedWaitUntil:
+          visible:
+            id: push-opened
+            text: "Opened: No title, order 42"
+          timeout: 15000
 - runFlow:
     when:
       platform: iOS
     commands:
+      # The banner, by its place, as soon as it's there. It goes after a moment: if the tap was too
+      # late, the next one (another every 7 s).
+      - repeat:
+          times: 5
+          while:
+            notVisible:
+              id: push-opened
+              text: "Opened: Arrived, order 42"
+          commands:
+            - extendedWaitUntil:
+                visible: "Arrived"
+                timeout: 20000
+                optional: true
+            - tapOn:
+                point: 50%, 11%
+                retryTapIfNoChange: false
       - extendedWaitUntil:
-          visible: "Arrived"
-          timeout: 60000
-      - tapOn:
-          point: 50%, 11%
-          retryTapIfNoChange: false
-- extendedWaitUntil:
-    visible:
-      id: push-opened
-      text: "Opened: (Arrived|No title), order 42"
-    timeout: 15000
+          visible:
+            id: push-opened
+            text: "Opened: Arrived, order 42"
+          timeout: 15000

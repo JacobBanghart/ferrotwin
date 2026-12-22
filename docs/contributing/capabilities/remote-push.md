@@ -244,11 +244,12 @@ server authors need most.
 - [x] G1 (#26), G2 (#27), G3 (#28) built, with CLI tests, and apps without push unchanged (goldens).
 - [ ] `register` returns a token on an Android emulator with Play services and a Firebase test
       project, and on an iOS simulator.
-- [ ] A notification sent in front, in the background and to a killed app shows, and its tap
-      reaches `on_opened` with the data, on both (iOS via `simctl push`).
-- [ ] A data message reaches `on_message` with the app in the background on Android; a
-      `content-available` one on iOS (device, when available).
-- [ ] ferrotwin-notifications' alerts and their taps work exactly as before (examples/notes flows
+- [x] A notification sent in front, in the background and to a killed app shows, and its tap
+      reaches `on_opened` with the data, on both (`flows/push.sh`, the messages faked).
+- [x] A data message reaches `on_message` with the app in the background on Android.
+- [ ] A `content-available` one on iOS: needs a device (the simulator makes a background fetch of it,
+      without the message).
+- [x] ferrotwin-notifications' alerts and their taps work exactly as before (examples/notes flows
       pass unchanged).
-- [ ] Unit tests, example, flows, reference page (setup for Firebase and APNs, both payloads),
+- [x] Unit tests, example, flows, reference page (setup for Firebase and APNs, both payloads),
       CHANGELOG per the definition of done.

@@ -8,26 +8,48 @@ appId: dev.ferrotwin.capabilities
     when:
       platform: Android
     commands:
-      - swipe:
-          start: 50%, 1%
-          end: 50%, 80%
+      # The shade; again if a banner had the swipe.
+      - repeat:
+          times: 6
+          while:
+            notVisible: "Refunded"
+          commands:
+            - swipe:
+                start: 50%, 1%
+                end: 50%, 80%
       - extendedWaitUntil:
           visible: "Refunded"
           timeout: 30000
       - tapOn: "Refunded"
+      # No title: the one Firebase showed, whose tap says only the data (the app's own has it).
+      - extendedWaitUntil:
+          visible:
+            id: push-opened
+            text: "Opened: No title, order 43"
+          timeout: 30000
 - runFlow:
     when:
       platform: iOS
     commands:
+      # The banner, by its place, as soon as it's there. It goes after a moment: if the tap was too
+      # late, the next one (another every 7 s).
+      - repeat:
+          times: 5
+          while:
+            notVisible:
+              id: push-opened
+              text: "Opened: Refunded, order 43"
+          commands:
+            - extendedWaitUntil:
+                visible: "Refunded"
+                timeout: 20000
+                optional: true
+            - tapOn:
+                point: 50%, 11%
+                retryTapIfNoChange: false
       - extendedWaitUntil:
-          visible: "Refunded"
-          timeout: 60000
-      - tapOn:
-          point: 50%, 11%
-          retryTapIfNoChange: false
-- extendedWaitUntil:
-    visible:
-      id: push-opened
-      text: "Opened: (Refunded|No title), order 43"
-    timeout: 30000
+          visible:
+            id: push-opened
+            text: "Opened: Refunded, order 43"
+          timeout: 30000
 - takeScreenshot: ${OUT}-killed

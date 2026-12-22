@@ -42,6 +42,10 @@ if [ ${#flows[@]} -eq 0 ]; then
   done
 fi
 [ ${#flows[@]} -gt 0 ] || { echo "ios-flows: no flows to run in $flows_dir" >&2; exit 2; }
+for flow in "${flows[@]}"; do
+  [ -e "$flows_dir/$flow.yaml" ] || grep -qs '^# ios-flows: runs this' "$flows_dir/$flow.sh" ||
+    { echo "ios-flows: no flow $flow for iOS in $flows_dir" >&2; exit 2; }
+done
 # This run's own files only: what an earlier run left would read as this one's.
 for flow in "${flows[@]}"; do
   for attempt in "$flow" "$flow-retry"; do
@@ -52,7 +56,7 @@ done
 # The app id every flow names (one per example), and the .app with that bundle id Xcode built most
 # recently for the simulator, in Debug (as `ferrotwin build ios`) and not its index's stub. Another
 # checkout's build of the same app can be newer: the path is printed below.
-id=$(sed -n 's/^appId: *//p' "$flows_dir"/*.yaml | head -n 1)
+id=$(awk '/^appId:/ { print $2; exit }' "$flows_dir"/*.yaml)
 [ -n "$id" ] || { echo "ios-flows: no appId in $flows_dir/*.yaml" >&2; exit 2; }
 built=""
 while IFS= read -r candidate; do
