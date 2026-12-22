@@ -1,0 +1,38 @@
+[package]
+name = "ferrotwin-push"
+description = "Push notifications from the app's server: Apple's push service on iOS, Firebase Cloud Messaging on Android"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+log = "0.4"
+# ferrotwin::task::on_main: a token or a tap reaches the app on the UI thread.
+ferrotwin.workspace = true
+# The permission and Android's channels, which the app asks it for; on iOS its Swift owns the
+# notification center's delegate, and hands a remote notification to TwinPush.
+ferrotwin-notifications.workspace = true
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "push"
+android-namespace = "dev.ferrotwin.push"
+android-install = "dev.ferrotwin.push.TwinPush.install"
+# The app's Firebase project, which google-services.json would give (none of these is a secret:
+# they ship in every app), and the channel for a message that names none.
+android-placeholders = { ferrotwinPushProject = "firebase-project-id", ferrotwinPushApp = "firebase-app-id", ferrotwinPushKey = "firebase-api-key", ferrotwinPushChannel = "android-channel" }
+# The status bar's small icon: the app's own, from [push] small-icon, in place of the module's bell.
+android-drawables = { twin_push = "small-icon" }
+# play-services-base: whether the phone has Google Play services (the version Firebase brings).
+android-dependencies = ["com.google.firebase:firebase-messaging:26.0.3", "com.google.android.gms:play-services-base:18.9.0"]
+ios-install = "TwinPush.install"
+# The device token and background pushes come only to the application's delegate.
+ios-delegate = "TwinPush.delegate"
+ios-frameworks = ["UserNotifications"]
+# Which of Apple's push services the app registers with: the sandbox in a development build.
+ios-entitlements = { "aps-environment" = { debug = "development", release = "production" } }
+
+[lints]
+workspace = true

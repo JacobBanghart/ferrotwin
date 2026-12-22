@@ -1,13 +1,16 @@
 //! The capabilities example: the phone's address book, photo library and camera, haptics,
-//! analytics, the share sheet, secure storage, location, the in-app browser, background work and
-//! a web view in the screen, from Rust, one button each, with what each answered. It's here so that `scripts/verify`
+//! analytics, the share sheet, secure storage, location, the in-app browser, background work,
+//! push notifications and a web view in the screen, from Rust, one button each, with what each answered. It's here so that `scripts/verify`
 //! compiles every capability's adapters (one no example installs is compiled by nothing), and so
 //! flows/ can drive the real ones on a phone.
 
 use ferrotwin_background::{BackgroundError, BackgroundJob, BackgroundOutcome, BackgroundRun};
 use ferrotwin_contacts::Pick;
 use ferrotwin_location::{LocationAccuracy, LocationError, LocationFix, LocationRequest, LocationUpdates, LocationWatch};
+use ferrotwin::navigation;
+use ferrotwin_notifications::{Channel, Importance};
 use ferrotwin_photos::{Photo, PickOptions, Source};
+use ferrotwin_push::{PushError, PushMessage, PushToken, PushWake};
 use ferrotwin_share::{ShareError, ShareItem, ShareOutcome, SharedFile};
 use ferrotwin_secure::SecureAccess;
 use ferrotwin_web::{WebClosed, WebContent, WebError, WebEvent, WebSettings};
@@ -183,6 +186,11 @@ pub fn start() {
     // Here, so they're set when the system starts the app for a run.
     ferrotwin_background::on_run(SYNC, background_ran);
     ferrotwin_background::on_run(CLEANUP, background_ran);
+    // Before any screen, so the tap that launched the app is heard.
+    ferrotwin_notifications::channel(Channel::new(PUSH_CHANNEL, "News", Importance::High));
+    ferrotwin_push::on_token(|token| PushModel::shared().update(|s| s.token = token_line(&token)));
+    ferrotwin_push::on_opened(push_opened);
+    ferrotwin_push::on_message(push_received);
     // The web view's page, which waits for the view to show.
     ferrotwin_web::configure(WEB_VIEW, WebSettings { bridge_origins: vec![WEB_ORIGIN.into()], ..WebSettings::default() });
     ferrotwin_web::on_event(WEB_VIEW, web_view_event);
@@ -190,6 +198,39 @@ pub fn start() {
     if let Err(e) = ferrotwin_web::load(WEB_VIEW, page) {
         log::warn!("capabilities: the web view's page: {e}");
     }
+}
+
+/// ferrotwin.toml's [push] android-channel.
+pub const PUSH_CHANNEL: &str = "news";
+
+/// The token on the screen: its service and its start (a token is long, and the server's to keep).
+pub fn token_line(token: &PushToken) -> String {
+    let start: String = token.token.chars().take(8).collect();
+    format!("{:?}{} {start}…", token.service, if token.sandbox { " sandbox" } else { "" })
+}
+
+/// A push on the screen: its title, and the `order` its data names.
+pub fn push_line(message: &PushMessage) -> String {
+    let title = message.title.as_deref().unwrap_or("No title");
+    let order = message.data.get("order").map_or("no order".to_owned(), |id| format!("order {id}"));
+    format!("{title}, {order}")
+}
+
+/// A tapped push opens the Push screen, wherever the app was.
+fn push_opened(message: PushMessage) {
+    PushModel::shared().update(|s| s.opened = format!("Opened: {}", push_line(&message)));
+    if navigation::current().is_none_or(|top| top != Push::ROUTE) {
+        navigation::push(Push::ROUTE);
+    }
+}
+
+/// On a thread of its own, perhaps with no screen.
+fn push_received(message: PushMessage, wake: PushWake) {
+    PushModel::shared().update(|s| {
+        s.received_count += 1;
+        s.received = format!("Received: {}", push_line(&message));
+    });
+    wake.finish(true);
 }
 
 /// How a photo pick ended, on the screen: its own pick's answer, or one after a restart.
@@ -292,6 +333,10 @@ ferrotwin::screen! {
 
         fn has_photo(&self) -> bool {
             !self.photo.is_empty()
+        }
+
+        fn open_push(&mut self) {
+            navigation::push(Push::ROUTE);
         }
 
         fn buzz(&mut self) {
@@ -494,7 +539,10 @@ ferrotwin::screen! {
             if has_photo {
                 Photo(photo, label: "The picked photo", size: 96, shape: rounded, id: "caps-photo")
             }
-            Button("Buzz", action: buzz, id: "caps-buzz")
+            Row(gap: 8) {
+                Button("Buzz", action: buzz, id: "caps-buzz")
+                Button("Push notifications", action: open_push, style: plain, id: "caps-push")
+            }
             Text(haptic, id: "caps-haptic")
             Button("Send an event", action: track, id: "caps-track")
             Text(analytics, id: "caps-analytics")
@@ -544,6 +592,74 @@ ferrotwin::screen! {
                 Button("Reload", action: reload_page, style: plain, id: "webview-reload")
             }
         }
+        }
+    }
+}
+
+ferrotwin::screen! {
+    /// Push notifications: allow them, register, and what the server's messages did.
+    pub struct Push {
+        allowed: String,
+        /// How the last register ended.
+        status: String,
+        /// The token on_token last gave.
+        token: String,
+        /// The last message on_message had, and how many.
+        received: String,
+        received_count: u32,
+        /// The last message whose notification was tapped.
+        opened: String,
+    }
+
+    impl Push {
+        fn allow(&mut self) {
+            ferrotwin_notifications::request_permission(|allowed| {
+                PushModel::shared().update(|s| s.allowed = if allowed { "Notifications allowed" } else { "Notifications refused" }.into());
+            });
+        }
+
+        fn register(&mut self) {
+            self.status = "Registering".into();
+            ferrotwin_push::register(|result| {
+                let status = match result {
+                    Ok(token) => format!("Registered with {:?}", token.service),
+                    Err(PushError::Unavailable) => "Not on this phone".into(),
+                    Err(PushError::NotConfigured { .. }) => "Not set up".into(),
+                    Err(PushError::Failed { .. }) => "Registering failed".into(),
+                };
+                PushModel::shared().update(|s| s.status = status);
+            });
+        }
+
+        fn unregister(&mut self) {
+            ferrotwin_push::unregister();
+            self.status = "Unregistered".into();
+            self.token.clear();
+        }
+
+        fn received_line(&self) -> String {
+            format!("{} ×{}", if self.received.is_empty() { "Nothing received" } else { &self.received }, self.received_count)
+        }
+
+        fn back(&mut self) {
+            navigation::back();
+        }
+    }
+
+    view {
+        Column(gap: 12, padding: 16) {
+            Button("‹ Back", action: back, style: plain, id: "push-back")
+            Text("Push notifications", style: title)
+            Row(gap: 8) {
+                Button("Allow", action: allow, id: "push-allow")
+                Button("Register", action: register, id: "push-register")
+                Button("Unregister", action: unregister, style: plain, id: "push-unregister")
+            }
+            Text(allowed, id: "push-allowed")
+            Text(status, id: "push-status")
+            Text(token, id: "push-token")
+            Text(received_line, id: "push-received")
+            Text(opened, id: "push-opened")
         }
     }
 }

@@ -85,6 +85,7 @@ maestro test flows/
   | `ferrotwin-location` | where the phone is: one fix, or fixes while the app is in front |
   | `ferrotwin-web` | web pages without leaving the app: the system's in-app browser, and a web view in a screen with a bridge to Rust |
   | `ferrotwin-background` | Rust work while the app isn't open (sync, cleanup), when the system allows |
+  | `ferrotwin-push` | push notifications from the app's server, and data for Rust: APNs on iOS, Firebase on Android, with no Kotlin or Swift in the app |
   | `ferrotwin-http` | HTTP through the platform's client, with certificate pins |
   | `ferrotwin-posthog` | PostHog analytics |
   | `ferrotwin-accessibility` | Android: an accessibility service that reads and drives other apps' screens |
@@ -108,8 +109,7 @@ simulator.
 
 ## What's not there yet
 
-- **More capabilities.** There's no biometrics, sign-in, remote push, maps or in-app purchases
-  yet. Each one has a spec ready
+- **More capabilities.** There's no biometrics, sign-in, maps or in-app purchases yet. Each one has a spec ready
   to build in [docs/contributing/capabilities/](docs/contributing/capabilities/), and they're
   ordered in [docs/contributing/](docs/contributing/README.md).
 - **A real iPhone.** Everything on iOS has run on the simulator only. The .ipa that `--archive`

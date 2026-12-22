@@ -1,5 +1,17 @@
 # Remote push: `ferrotwin-push`
 
+**Built** as ferrotwin-push (#23); docs/reference/ferrotwin-push.md is what it does. Where it
+differs from this spec: on Android it registers by Firebase installation ID (`register()`,
+`onRegistered`, a message's `fid`), as FCM deprecated registration tokens in 25.1, so there's no
+`getToken`, `onNewToken` or `deleteToken`; no `firebase-sender-id` (Firebase reads it from the app
+ID); the channel's key is `[push] android-channel`; it depends on ferrotwin-notifications, for its
+Swift; the trait's methods are `register_device` and `unregister_device` (`register` is a C
+keyword, and UniFFI's C header names them); there's no `push_token`: `push_registered` is every
+token, and `on_token` hears only one that's new to the process; `wake.finish()` within 10 s, not
+20, which is what FCM gives `onMessageReceived`; ferrotwin-notifications' Swift has two hooks,
+`remotePresented` and `remoteOpened`, for remote notifications only. FCM's broadcast can be faked
+after all, by root on a Google APIs emulator, and `flows/push.sh` does.
+
 **Size:** L: the Android side (M), the iOS side (M), and a hook in
 ferrotwin-notifications (S). **Depends on:** G1, G2, G3 (built); ferrotwin-notifications (channels, the
 permission, the iOS delegate). **Route parameters (`#[param]`, built):**

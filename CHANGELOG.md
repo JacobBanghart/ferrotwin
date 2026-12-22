@@ -8,6 +8,10 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ## [Unreleased]
 
+### Added
+
+- **ferrotwin-push**: push notifications from the app's server, through APNs on iOS and Firebase Cloud Messaging on Android, with no Kotlin, Swift or google-services.json in the app. `register`, `on_token`, `on_opened` (a tap, from a cold start too), `on_message` (data, on a thread of its own, the app's process started for it) and `unregister`; `[push]` in ferrotwin.toml has the Firebase project's values and Android's default channel (docs/reference/ferrotwin-push.md, #23). ferrotwin-notifications' Swift passes it the remote notifications; without it they're handled as before.
+
 ### Generated code
 
 - `values/twin_splash.xml` and `values-night/twin_splash.xml` have `twin_text` beside `twin_window`: the color of content on the theme's `background` (its `on`, then `on_background`, then `text`; with none, Material's on-surface for a light window and its dark one for a dark window), for an activity the app doesn't draw (ferrotwin-photos' cropper) to take the app's colors and stay readable on them.
@@ -24,7 +28,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Maintainers
 
-- iOS CI runs the examples' Maestro flows on the simulator after each build (`scripts/ios-flows`, which also runs on a Mac): the flows of each example built for iOS (not the adb-driven background-* and web-view*), and the starter's. A failed flow runs once more and the table says so. Flows changed for iOS 26.5: gallery's scrolls wait longer, up to 3 min to the canvases, since each look at its long page takes seconds there (#58); capabilities' share sheet is dismissed with a tap above it (no Close), its keyboard with Return (no hide key), location scrolls to its fix count, and its scrolls and web's wait longer (#60). notes' reminder flows tap the reminder's banner on iOS (iOS 26.5's Notification Center doesn't open the app for Maestro's tap), and launch with `permissions: all: unset` on iOS: Maestro's default, `all: allow`, taps the notification prompt's Allow itself, so the flow's own tap landed on Notes (#57).
+- iOS CI runs the examples' Maestro flows on the simulator after each build (`scripts/ios-flows`, which also runs on a Mac): the flows of each example built for iOS (not the adb-driven background-* and web-view*), and the starter's. A failed flow runs once more and the table says so. A flow its script drives runs there too if the script says it can (push.sh). Flows changed for iOS 26.5: gallery's scrolls wait longer, up to 3 min to the canvases, since each look at its long page takes seconds there (#58); capabilities' share sheet is dismissed with a tap above it (no Close), its keyboard with Return (no hide key), location scrolls to its fix count, and its scrolls and web's wait longer (#60). notes' reminder flows tap the reminder's banner on iOS (iOS 26.5's Notification Center doesn't open the app for Maestro's tap), and launch with `permissions: all: unset` on iOS: Maestro's default, `all: allow`, taps the notification prompt's Allow itself, so the flow's own tap landed on Notes (#57).
 
 ## [0.6.0] - 2026-12-17
 

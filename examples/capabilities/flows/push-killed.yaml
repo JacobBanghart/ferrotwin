@@ -1,0 +1,33 @@
+# Step 4 of flows/push.sh, which sends "Refunded" for order 43 meanwhile: the app isn't running. The
+# tap starts it, and it opens on the Push screen (the app's start hears the tap and pushes it).
+appId: dev.ferrotwin.capabilities
+---
+- pressKey: Home
+- killApp
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - swipe:
+          start: 50%, 1%
+          end: 50%, 80%
+      - extendedWaitUntil:
+          visible: "Refunded"
+          timeout: 30000
+      - tapOn: "Refunded"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Refunded"
+          timeout: 60000
+      - tapOn:
+          point: 50%, 11%
+          retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: push-opened
+      text: "Opened: (Refunded|No title), order 43"
+    timeout: 30000
+- takeScreenshot: ${OUT}-killed

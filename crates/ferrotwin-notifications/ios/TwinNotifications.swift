@@ -7,6 +7,13 @@ import UserNotifications
 enum TwinNotifications {
     private static let adapter = Adapter()
 
+    // ferrotwin-push's, set in its install, for the notifications the app's server sent: this has
+    // the notification center's one delegate. Both on the main thread.
+    /// One came with the app in front (it shows, as the app's own do).
+    nonisolated(unsafe) static var remotePresented: ((UNNotification) -> Void)?
+    /// The user tapped one. Without it, the tap is a legacy one (on_legacy_opened).
+    nonisolated(unsafe) static var remoteOpened: ((UNNotificationResponse) -> Void)?
+
     static func install() {
         UNUserNotificationCenter.current().delegate = adapter
         adapter.refresh()
@@ -153,8 +160,11 @@ enum TwinNotifications {
         // calls these on the main thread.
 
         /// Shown while the app is open too, as on Android.
-        func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification,
+        func userNotificationCenter(_: UNUserNotificationCenter, willPresent notification: UNNotification,
                                     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+            if notification.request.trigger is UNPushNotificationTrigger, let presented = TwinNotifications.remotePresented {
+                MainActor.assumeIsolated { TwinStart.afterStart { presented(notification) } }
+            }
             completionHandler([.banner, .list, .sound])
         }
 
@@ -165,6 +175,8 @@ enum TwinNotifications {
                 // After the app's start, which registers what a tap opens.
                 let id = id.uint32Value
                 MainActor.assumeIsolated { TwinStart.afterStart { notificationOpened(id: id) } }
+            } else if request.trigger is UNPushNotificationTrigger, let opened = TwinNotifications.remoteOpened {
+                MainActor.assumeIsolated { TwinStart.afterStart { opened(response) } }
             } else {
                 // One ferrotwin didn't post: an earlier version of the app's (on_legacy_opened).
                 var extras: [String: String] = [:]

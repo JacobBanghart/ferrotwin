@@ -1,6 +1,6 @@
 # The capabilities example: ferrotwin-contacts, ferrotwin-photos, ferrotwin-haptics, ferrotwin-posthog,
-# ferrotwin-share, ferrotwin-secure, ferrotwin-location, ferrotwin-web and ferrotwin-background, one
-# button each, and what each answered. flows/ drives the real adapters on a phone.
+# ferrotwin-share, ferrotwin-secure, ferrotwin-location, ferrotwin-web, ferrotwin-background and
+# ferrotwin-push, one button each, and what each answered. flows/ drives the real adapters on a phone.
 
 [app]
 id = "dev.ferrotwin.capabilities"
@@ -33,6 +33,19 @@ contacts-reason = "This example looks people up by name in your contacts when yo
 [location]
 # iOS shows this when it asks "while using the app" (ferrotwin_location::request_permission).
 when-in-use-reason = "This example shows where your phone is when you tap Where am I? or Follow."
+
+[notifications]
+# ferrotwin-push brings ferrotwin-notifications, whose ongoing notification needs a reason on Android.
+ongoing-reason = "This example posts no ongoing notification."
+
+[push]
+# A Firebase project of your own, for a push to reach this example on Android (the values are in the
+# project's settings, none of them secret). These are made up: Register says it's not set up.
+firebase-project-id = "ferrotwin-capabilities"
+firebase-app-id = "1:000000000000:android:0000000000000000"
+firebase-api-key = "made-up"
+# The channel for a message that names none; `start` makes it.
+android-channel = "news"
 
 [background]
 # Every job's name: iOS needs each in Info.plist, and one that isn't here is refused.

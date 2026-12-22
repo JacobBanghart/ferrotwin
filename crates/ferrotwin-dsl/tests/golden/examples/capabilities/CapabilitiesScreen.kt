@@ -302,11 +302,23 @@ private fun ColumnScope.CapabilitiesPart1(store: CapabilitiesStore) {
             modifier = Modifier.testTag("caps-photo").size(96.dp).clip(RoundedCornerShape(12.dp)),
         )
     }
-    Button(
-        onClick = { store.model.buzz() },
-        modifier = Modifier.testTag("caps-buzz"),
+    Row(
+        modifier = Modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Buzz")
+        Button(
+            onClick = { store.model.buzz() },
+            modifier = Modifier.testTag("caps-buzz"),
+        ) {
+            Text("Buzz")
+        }
+        TextButton(
+            onClick = { store.model.openPush() },
+            modifier = Modifier.testTag("caps-push"),
+        ) {
+            Text("Push notifications")
+        }
     }
     Text(
         text = store.haptic,
@@ -471,6 +483,12 @@ private fun ColumnScope.CapabilitiesPart1(store: CapabilitiesStore) {
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.testTag("location-count"),
     )
+}
+
+/** CapabilitiesScreen's piece with `bg-sync`. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun ColumnScope.CapabilitiesPart2(store: CapabilitiesStore) {
     Row(
         modifier = Modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -495,12 +513,6 @@ private fun ColumnScope.CapabilitiesPart1(store: CapabilitiesStore) {
             Text("Cancel")
         }
     }
-}
-
-/** CapabilitiesScreen's piece with `bg-status`. */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
-@Composable
-private fun ColumnScope.CapabilitiesPart2(store: CapabilitiesStore) {
     Text(
         text = store.backgroundStatus,
         style = MaterialTheme.typography.bodyLarge,

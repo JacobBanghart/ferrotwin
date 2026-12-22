@@ -1,0 +1,12 @@
+# Step 5 of flows/push.sh, which sent data for order 44 with the app in the background: the app's
+# Rust had it then, and the screen says so when the app comes back.
+appId: dev.ferrotwin.capabilities
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: push-received
+      text: "Received: No title, order 44 ×[0-9]+"
+    timeout: 15000
+- takeScreenshot: ${OUT}-data

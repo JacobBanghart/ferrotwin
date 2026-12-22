@@ -1,6 +1,6 @@
 [package]
 name = "capabilities"
-description = "The capabilities example: the address book, photos, haptics, analytics, sharing, secure storage, location, the in-app browser and background work from Rust, one button each"
+description = "The capabilities example: the address book, photos, haptics, analytics, sharing, secure storage, location, the in-app browser, background work and push notifications from Rust, one button each"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -19,8 +19,10 @@ ferrotwin-background = { path = "../../crates/ferrotwin-background" }
 ferrotwin-contacts = { path = "../../crates/ferrotwin-contacts" }
 ferrotwin-haptics = { path = "../../crates/ferrotwin-haptics" }
 ferrotwin-location = { path = "../../crates/ferrotwin-location" }
+ferrotwin-notifications.workspace = true
 ferrotwin-photos = { path = "../../crates/ferrotwin-photos" }
 ferrotwin-posthog = { path = "../../crates/ferrotwin-posthog" }
+ferrotwin-push = { path = "../../crates/ferrotwin-push" }
 ferrotwin-share = { path = "../../crates/ferrotwin-share" }
 ferrotwin-secure = { path = "../../crates/ferrotwin-secure" }
 ferrotwin-web = { path = "../../crates/ferrotwin-web" }

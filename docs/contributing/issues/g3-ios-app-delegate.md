@@ -1,8 +1,7 @@
 # CLI groundwork G3: an iOS application delegate capabilities can hook
 
 **Done** in #28: built by Xcode 26.6 with a capability's `ios-delegate`, and examples/notes' flows run on
-the iOS 26.5 simulator with it in place. No capability uses it yet, so its three callbacks are first
-called by remote push.
+the iOS 26.5 simulator with it in place. ferrotwin-push uses it.
 
 **Labels:** `cli`, `size: S`  
 **Size:** S  

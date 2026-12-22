@@ -1,0 +1,32 @@
+# Step 3 of flows/push.sh, which sends "Arrived" for order 42 meanwhile: the app is in the
+# background, so the system shows the notification, and its tap brings the app back with the
+# message's data (its title too on iOS; Firebase doesn't pass it on).
+appId: dev.ferrotwin.capabilities
+---
+- pressKey: Home
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - swipe:
+          start: 50%, 1%
+          end: 50%, 80%
+      - extendedWaitUntil:
+          visible: "Arrived"
+          timeout: 30000
+      - tapOn: "Arrived"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Arrived"
+          timeout: 60000
+      - tapOn:
+          point: 50%, 11%
+          retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: push-opened
+      text: "Opened: (Arrived|No title), order 42"
+    timeout: 15000

@@ -1,0 +1,36 @@
+# Step 2 of flows/push.sh, which sends "Shipped" for order 41 meanwhile: with the Push screen in
+# front, the app's Rust gets the message and the notification shows too; its tap says so.
+appId: dev.ferrotwin.capabilities
+---
+- extendedWaitUntil:
+    visible:
+      id: push-received
+      text: "Received: Shipped, order 41 ×[0-9]+"
+    timeout: 60000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - swipe:
+          start: 50%, 1%
+          end: 50%, 80%
+      - extendedWaitUntil:
+          visible: "Shipped"
+          timeout: 30000
+      - takeScreenshot: ${OUT}-front
+      - tapOn: "Shipped"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Shipped"
+          timeout: 60000
+      - tapOn:
+          point: 50%, 11%
+          retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: push-opened
+      text: "Opened: Shipped, order 41"
+    timeout: 15000

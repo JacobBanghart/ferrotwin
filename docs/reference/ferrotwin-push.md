@@ -1,0 +1,218 @@
+# ferrotwin-push
+
+Push notifications: the app's server sends a message to one phone. Either the user sees a
+notification, and a tap on it opens the app where the message says, or the app's Rust gets data,
+woken for a moment if it isn't in front. iOS: Apple's push service (APNs), with no SDK. Android:
+Firebase Cloud Messaging (FCM).
+
+**The app writes no Kotlin and no Swift for this**: the Firebase setup, the messaging service, the
+application delegate, the entitlement and the notification shown in front are all in the crate. An
+app has its settings in ferrotwin.toml and its handlers in Rust.
+
+The server calls two APIs, APNs' and FCM's; each token says which one it's for.
+
+## Setting it up
+
+```toml
+# Cargo.toml: ferrotwin-notifications has the permission and Android's channels.
+ferrotwin-push = "=0.6.0"
+ferrotwin-notifications = "=0.6.0"
+```
+
+```toml
+# ferrotwin.toml
+[push]
+firebase-project-id = "my-app-1234"
+firebase-app-id = "1:123456789012:android:0123456789abcdef"
+firebase-api-key = "AIza…"
+android-channel = "news"                      # for a message that names no channel
+# small-icon = "assets/notification.xml"      # the status bar's icon, in place of ferrotwin's bell
+
+[notifications]
+ongoing-reason = "…"                          # ferrotwin-notifications asks for it on Android
+```
+
+**Firebase (Android).** In the [Firebase console](https://console.firebase.google.com) make a
+project (free), add an Android app with `[app] id` as its package name, and copy the three values
+from the project's settings. In the google-services.json it offers they are `project_id`,
+`mobilesdk_app_id` and `current_key`; the file itself isn't needed. None of them is a secret: they
+ship inside every app. The server's service account key is one, and never goes in the app.
+
+**Apple (iOS).** Push needs a paid developer account. Turn on Push Notifications for the app's
+identifier, sign with a provisioning profile made after that (`[ios]` in ferrotwin.toml), and make
+an APNs key (`.p8`) for the server. The crate adds the `aps-environment` entitlement (`development`
+in a development build, `production` in a release) and the `remote-notification` background mode.
+
+## The API
+
+```rust
+// In ferrotwin.toml's `start`, before any screen, so a tap that launched the app lands too:
+ferrotwin_notifications::channel(Channel::new("news", "News", Importance::High));
+ferrotwin_push::on_token(|token| send_to_my_server(token));
+ferrotwin_push::on_opened(|message| {
+    if let Some(id) = message.data.get("order") {
+        navigation::push(OrderRoute { id: id.clone() });
+    }
+});
+ferrotwin_push::on_message(|message, wake| {
+    let new = refresh(&message);
+    wake.finish(new);
+});
+
+// From a screen, once the user wants them:
+ferrotwin_notifications::request_permission(|_allowed| {
+    ferrotwin_push::register(|result| log::info!("{result:?}"));
+});
+
+// When they sign out:
+ferrotwin_push::unregister();
+```
+
+- `register(answer)`: registers this phone and answers on the UI thread with a `PushToken` or a
+  `PushError`. **Nothing registers before the app's first `register`**; after it, each launch
+  registers again by itself. It asks the user nothing: data needs no permission, and a notification
+  needs `ferrotwin_notifications::request_permission`.
+- `on_token(handler)`: the phone's token, each time it's new to the process: after `register`, at
+  each launch after that, and when the service replaces it. Send it to the server every time, in
+  place of the last one.
+- `PushToken`: `service` (`Apns` or `Fcm`), `token`, and `sandbox` (APNs' sandbox: a development
+  build or the simulator).
+- `on_opened(handler)`: the user tapped a notification, with the app in front, behind, or not
+  running. On the UI thread, after the app's start; a tap that came first waits for the handler.
+- `on_message(handler)`: a message reached the app's code. **On a thread of its own, not the UI
+  thread**: there may be no screen, and the work may block. It may update a screen's model
+  (`…Model::shared().update(…)`). Call `wake.finish(new_data)` when done, within about 10 seconds;
+  dropping `wake` finishes it too.
+- `PushMessage`: `data`, the app's own keys, all text (on iOS a value that isn't text comes as
+  JSON); `title` and `body`; `id`, FCM's message id. Android doesn't say the title and text when a
+  notification it showed itself is tapped, and iOS never says an id: put what the app needs in
+  `data`.
+- `PushError`: `Unavailable` (no Google Play services, a simulator that can't register, no
+  platform installed), `NotConfigured { message }` (iOS: signed without the entitlement; Android:
+  a setting that can't be one, such as a mistyped API key), `Failed { message }` (no network, or a Firebase project
+  that doesn't exist). With no network iOS doesn't fail: it answers once there is one.
+- `unregister()`: no more pushes to this phone, and no registering at launch. Tell the server too.
+
+## What the server sends
+
+The same message in both forms. `order` is the app's own key, and reaches Rust as
+`message.data["order"]`.
+
+**A notification**
+
+| | APNs | FCM (HTTP v1) |
+|---|---|---|
+| Where | `POST https://api.push.apple.com/3/device/<token>`; a token with `sandbox` goes to `api.sandbox.push.apple.com` | `POST https://fcm.googleapis.com/v1/projects/<project id>/messages:send` |
+| Signed with | a JWT from the `.p8` key | an OAuth token from the service account |
+| Headers | `apns-topic: <bundle id>`, `apns-push-type: alert`, `apns-priority: 10` | — |
+
+APNs:
+
+```json
+{
+  "aps": { "alert": { "title": "Shipped", "body": "Order 41 is on its way" }, "sound": "default" },
+  "order": "41"
+}
+```
+
+FCM:
+
+```json
+{
+  "message": {
+    "fid": "<token>",
+    "notification": { "title": "Shipped", "body": "Order 41 is on its way" },
+    "data": { "order": "41" },
+    "android": { "priority": "HIGH", "notification": { "channel_id": "news" } }
+  }
+}
+```
+
+**Data only**, for `on_message`: APNs with `apns-push-type: background` and `apns-priority: 5`
+
+```json
+{ "aps": { "content-available": 1 }, "order": "41" }
+```
+
+and FCM with no `notification`:
+
+```json
+{ "message": { "fid": "<token>", "data": { "order": "41" }, "android": { "priority": "HIGH" } } }
+```
+
+- **`fid`, not `token`**: the crate registers with FCM's newer registration, a Firebase
+  installation ID, since registration tokens are deprecated. A server library too old to know `fid`
+  needs an update.
+- FCM's `data` values must be text.
+- A token that no longer works: APNs answers `410 Unregistered`, FCM `404 UNREGISTERED`. Forget it.
+  APNs' `400 BadDeviceToken` is most often a sandbox token sent to production, or the reverse.
+- A message can come twice, or late, or not at all: treat it as a hint, and fetch what matters.
+
+## What each platform does
+
+| | Android (FCM) | iOS (APNs) |
+|---|---|---|
+| A notification, app in front | shown, and `on_message` runs | the same |
+| A notification, app behind or not running | shown; `on_message` doesn't run | shown; `on_message` runs only if it also has `content-available` |
+| Data, app in front | `on_message` | `on_message` |
+| Data, app behind | `on_message`, soon with `HIGH` priority; Android lowers it for an app that uses it without showing anything | `on_message`, when iOS chooses: it holds back all but a few an hour |
+| Data, app not running | the process starts for it | the same |
+| After the user force-stops or force-quits the app | nothing until it's opened again | notifications still show; no data until it's opened again |
+| Time for `on_message` | about 10 seconds | about 30 seconds, and the crate answers for the app after 25 |
+| The notification's channel | `channel_id`, else `[push] android-channel` | none |
+
+Make the channels in `start`. If the app made neither the message's channel nor the default one, the
+notification shows on a plain one named after the app, and the log says so.
+
+A tapped push and a tapped alert of ferrotwin-notifications don't mix: this crate's `on_opened`
+hears the server's, `ferrotwin_notifications::on_opened` the app's own.
+
+## What it doesn't do
+
+- **Pictures and buttons.** A notification has a title and text. FCM's `image` shows only when
+  the app isn't in front (Android shows that one itself), and iOS needs a second program in the app (a
+  notification service extension) for one, which ferrotwin doesn't generate. Nor are there action
+  buttons.
+- **FCM on iOS**, for a server that speaks only FCM: #67.
+- **Phones without Google Play services**: `register` answers `Unavailable`.
+
+## Store review
+
+- The App Store doesn't allow marketing pushes to users who haven't opted in (guideline 4.5.4), nor
+  an app that needs push to work.
+- Personal data in a message passes through Google or Apple: declare it in the privacy answers, or
+  send only an id and let the app fetch the rest.
+
+## Testing an app that uses it
+
+Install a fake `PushPlatform`, and be the platform yourself:
+
+```rust
+struct Phone;
+impl PushPlatform for Phone {
+    fn register_device(&self) {
+        push_registered(PushToken { service: PushService::Fcm, token: "t".into(), sandbox: false });
+    }
+    fn unregister_device(&self) {}
+    fn finished(&self, _wake_id: u64, _new_data: bool) {}
+}
+
+ferrotwin_push::install_push_platform(Arc::new(Phone));
+let data = HashMap::from([("order".to_owned(), "41".to_owned())]);
+ferrotwin_push::push_opened(PushMessage { data, ..PushMessage::default() }); // the user taps one
+ferrotwin::task::settle();                                                   // on_opened has run
+```
+
+`push_received(message, 1)` is a message for `on_message`, on its own thread: wait for `finished`.
+
+Without a server, on examples/capabilities (its `flows/push.sh` does both):
+
+- **iOS simulator**: `xcrun simctl push <udid> <bundle id> payload.apns`, with the JSON above.
+- **Android emulator** with a Google APIs image (not Google Play: it takes root): `adb root`, then
+  send FCM's own broadcast, `adb shell am broadcast -a com.google.android.c2dm.intent.RECEIVE
+  -p <app id> --es google.message_id 1 --es from 0 --es order 41`, and for a notification also
+  `--es gcm.n.e 1 --es gcm.n.title Shipped --es gcm.n.body Hello`.
+
+Registering for real needs the Firebase project, or on iOS the signed app. A simulator registers with
+APNs' sandbox on a Mac with Apple silicon, but in a virtual machine (a CI runner) `register` is never
+answered.

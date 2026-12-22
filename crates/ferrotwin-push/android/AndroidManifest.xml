@@ -1,0 +1,28 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- No permission of its own: Firebase Messaging's manifest brings what it needs (INTERNET,
+         WAKE_LOCK, c2dm's RECEIVE, and POST_NOTIFICATIONS, which the app asks for through
+         ferrotwin-notifications). -->
+    <application>
+        <!-- The app's Firebase project (ferrotwin.toml [push]), which TwinPush gives Firebase. -->
+        <meta-data android:name="dev.ferrotwin.push.PROJECT" android:value="${ferrotwinPushProject}" />
+        <meta-data android:name="dev.ferrotwin.push.APP" android:value="${ferrotwinPushApp}" />
+        <meta-data android:name="dev.ferrotwin.push.KEY" android:value="${ferrotwinPushKey}" />
+
+        <!-- Not until the app calls register: TwinPush turns this on then, and Firebase remembers. -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <!-- Registers by Firebase installation ID; registration tokens are deprecated. -->
+        <meta-data android:name="firebase_messaging_installation_id_enabled" android:value="true" />
+        <!-- For a message that names none: [push] android-channel and small-icon. -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="${ferrotwinPushChannel}" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/twin_push" />
+
+        <!-- It looks for google-services.json's values, which aren't there: TwinPush.install does this. -->
+        <provider android:name="com.google.firebase.provider.FirebaseInitProvider" android:authorities="${applicationId}.firebaseinitprovider" tools:node="remove" />
+
+        <service android:name="dev.ferrotwin.push.TwinMessagingService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
