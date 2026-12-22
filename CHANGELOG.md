@@ -24,7 +24,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Maintainers
 
-- iOS CI runs the examples' Maestro flows on the simulator after each build (`scripts/ios-flows`, which also runs on a Mac): the flows of each example built for iOS (not notes' yet, #57; not the adb-driven background-* and web-view*), and the starter's. A failed flow runs once more and the table says so. Flows changed for iOS 26.5: gallery's scrolls wait longer, up to 3 min to the canvases, since each look at its long page takes seconds there (#58); capabilities' share sheet is dismissed with a tap above it (no Close), its keyboard with Return (no hide key), location scrolls to its fix count, and its scrolls and web's wait longer (#60).
+- iOS CI runs the examples' Maestro flows on the simulator after each build (`scripts/ios-flows`, which also runs on a Mac): the flows of each example built for iOS (not the adb-driven background-* and web-view*), and the starter's. A failed flow runs once more and the table says so. Flows changed for iOS 26.5: gallery's scrolls wait longer, up to 3 min to the canvases, since each look at its long page takes seconds there (#58); capabilities' share sheet is dismissed with a tap above it (no Close), its keyboard with Return (no hide key), location scrolls to its fix count, and its scrolls and web's wait longer (#60). notes' reminder flows tap the reminder's banner on iOS (iOS 26.5's Notification Center doesn't open the app for Maestro's tap), and launch with `permissions: all: unset` on iOS: Maestro's default, `all: allow`, taps the notification prompt's Allow itself, so the flow's own tap landed on Notes (#57).
 
 ## [0.6.0] - 2026-12-17
 

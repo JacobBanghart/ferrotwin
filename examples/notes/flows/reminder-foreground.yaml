@@ -1,43 +1,67 @@
 # A tapped reminder, pushed to Notes while it's running (ferrotwin_notifications::on_opened):
-# post the reminder, wait for it in the shade, tap it, and the status line says so.
-# Android: over Notes, in front. iOS: Maestro reads the app in front, not Notification Center over
-# it, so Notes goes to the background first (still running), and the tap brings it back.
+# post the reminder, tap it, and the status line says so. Android: in the shade, over Notes in
+# front. iOS: Notes goes to the background first (still running), and the tap on the reminder's
+# banner brings it back (iOS 26.5's Notification Center doesn't open an app for Maestro's tap).
 appId: dev.ferrotwin.notes
 ---
-- launchApp:
-    clearState: true
-    permissions:
-      all: allow
-- tapOn: "Remind in 10 s"
-# iOS asks now; the simulator can't be told the answer beforehand (clearState resets it, and
-# neither `permissions:` nor `simctl privacy` covers notifications).
+# iOS: `permissions: all: unset`. With `all: allow` Maestro taps a system prompt's Allow itself
+# whenever it reads the screen (it doesn't grant notifications beforehand), and the flow's own tap
+# then lands on Notes under the prompt.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - launchApp:
+          clearState: true
+          permissions:
+            all: allow
 - runFlow:
     when:
       platform: iOS
     commands:
-      - tapOn: "Allow"
+      - launchApp:
+          clearState: true
+          permissions:
+            all: unset
+- tapOn: "Remind in 10 s"
+# iOS asks now (clearState resets the answer; optional, as a retry after Maestro's driver died
+# once had no prompt).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "Allow"
+          optional: true
 - assertVisible:
     id: notes-status
     text: "(?i)reminder in 10 seconds"
 - runFlow:
     when:
-      platform: iOS
+      platform: Android
     commands:
-      - pressKey: Home
-- swipe:
-    start: 50%, 1%
-    end: 50%, 80%
-- extendedWaitUntil:
-    visible: "Notes reminder"
-    timeout: 30000
-- takeScreenshot: ${OUT}-reminder-posted
-- tapOn: "Notes reminder"
-# iOS's Notification Center over the home screen is the lock screen's: the tap shows Open.
+      - swipe:
+          start: 50%, 1%
+          end: 50%, 80%
+      - extendedWaitUntil:
+          visible: "Notes reminder"
+          timeout: 30000
+      - takeScreenshot: ${OUT}-reminder-posted
+      - tapOn: "Notes reminder"
 - runFlow:
     when:
       platform: iOS
     commands:
-      - tapOn: "Open"
+      - pressKey: Home
+      # The banner, by its place: at once, without another look at the screen (it shows for
+      # seconds), and once (a second tap would land in Notes). iOS 26.5's Notification Center
+      # doesn't open the app for Maestro's tap.
+      - extendedWaitUntil:
+          visible: "Notes reminder"
+          timeout: 30000
+      - tapOn:
+          point: 50%, 11%
+          retryTapIfNoChange: false
 - extendedWaitUntil:
     visible:
       id: notes-status
