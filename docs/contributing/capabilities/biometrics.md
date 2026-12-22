@@ -1,7 +1,7 @@
 # Biometrics: `ferrotwin-biometrics`
 
-**Size:** S–M (M with G7). **Depends on:** a decision on Android's prompt (below; G7 if
-androidx.biometric). **Pairs with:** secure storage, for secrets that need the user present (a
+**Size:** S–M (M with G7). **Depends on:** G7, unless androidx.biometric can
+prompt from a `ComponentActivity` (below). **Pairs with:** secure storage, for secrets that need the user present (a
 later step).
 
 ## Goal
@@ -95,7 +95,7 @@ says "biometrics", as Android's own prompt does.
   `.systemCancel`, `.appCancel` → `Cancelled`.
 - A fresh `LAContext` per call, so one success isn't reused for the next.
 
-**Android: two options, an owner's decision**
+**Android: two options; androidx.biometric is decided** (K3 in docs/decisions.md)
 
 | | androidx.biometric `BiometricPrompt` | the framework's `android.hardware.biometrics.BiometricPrompt` |
 |---|---|---|
@@ -104,7 +104,7 @@ says "biometrics", as Android's own prompt does.
 | Vendor quirks | handled by the library (Google's recommendation) | ours |
 | Cost | `androidx.biometric:biometric` + androidx.fragment | none |
 
-**Recommendation: androidx.biometric, with G7 built as an opt-in.** A capability's metadata says
+**Decided: androidx.biometric, with G7 built as an opt-in.** A capability's metadata says
 it needs a FragmentActivity (`android-fragment-activity = true`), and only then does the CLI
 generate `MainActivity : FragmentActivity`. Apps without it keep today's goldens byte for byte.
 `FragmentActivity` is a `ComponentActivity`, so `TwinResult` and the runtime are unaffected.
@@ -134,8 +134,7 @@ With androidx.biometric:
   `ios-info = { NSFaceIDUsageDescription = "face-id-reason" }`, the app's `[biometrics]
   face-id-reason` in ferrotwin.toml. Xcode accepts it as an `INFOPLIST_KEY_` build setting, which is
   all `ios-info` writes. Confirm that on the first iOS build.
-- Android: `USE_BIOMETRIC`, a normal permission. androidx.biometric's own manifest declares it;
-  declare it here too for the framework option.
+- Android: `USE_BIOMETRIC`, a normal permission. androidx.biometric's own manifest declares it.
 - No entitlement. Store review: say in the app what biometrics are for; nothing is collected.
 
 ## Threading and lifecycle

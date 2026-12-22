@@ -24,14 +24,14 @@ posthog). These pages are for building the next ones without having to ask how.
 |---|---|---|---|
 | Share sheet | [share.md](capabilities/share.md) | S | **Done**: ferrotwin-share (#16) |
 | Secure storage | [secure-storage.md](capabilities/secure-storage.md) | M | **Done**: ferrotwin-secure (#17) |
-| Biometrics | [biometrics.md](capabilities/biometrics.md) | S–M | the Android prompt decision (G7 if androidx.biometric) |
-| Location | [location.md](capabilities/location.md) | M (foreground), L (background) | **Done** (foreground): ferrotwin-location (#19); G1 for background |
-| Sign-in (OIDC, Google, Apple) | [sign-in.md](capabilities/sign-in.md) | L (M + M + S) | ferrotwin-http; G2 for Apple; secure storage recommended |
+| Biometrics | [biometrics.md](capabilities/biometrics.md) | S–M | G7, unless androidx.biometric can prompt from a `ComponentActivity` (check first) |
+| Location | [location.md](capabilities/location.md) | M (foreground), L (background) | **Done** (foreground): ferrotwin-location (#19); nothing more for background (G1 is done) |
+| Sign-in (OIDC, Google, Apple) | [sign-in.md](capabilities/sign-in.md) | L (M + M + S) | nothing for OIDC and Google; for Apple, an entitlement an app can leave out (#69) |
 | Web view and in-app browser | [web-view.md](capabilities/web-view.md) | S + M | **Done**: ferrotwin-web's in-app browser and embedded view (#21) |
 | Background work | [background-work.md](capabilities/background-work.md) | M | **Done** (Android run on the emulator; iOS checked by swift-check-linux, not yet on a device): ferrotwin-background (#22) |
-| Remote push | [remote-push.md](capabilities/remote-push.md) | L | G1, G2, G3; the APNs/FCM decision; ferrotwin-notifications' iOS hook |
-| Maps | [maps.md](capabilities/maps.md) | L | G4; the SDK decision |
-| In-app purchases | [in-app-purchases.md](capabilities/in-app-purchases.md) | L | G8; store accounts; the app's server |
+| Remote push | [remote-push.md](capabilities/remote-push.md) | L | ferrotwin-notifications' iOS hook |
+| Maps | [maps.md](capabilities/maps.md) | L | nothing (G4 and ferrotwin-location are done) |
+| In-app purchases | [in-app-purchases.md](capabilities/in-app-purchases.md) | L | store accounts; the app's server (G8 is done) |
 
 S is a few days of work, M a week or two, L several weeks, for someone new to ferrotwin, including
 the example, flows and docs.
@@ -45,45 +45,42 @@ need, then what waits on CLI work or accounts.
    definition of done.
 2. **Secure storage.** No CLI change. Sign-in needs it to keep refresh tokens, and most real apps
    keep a secret somewhere.
-3. **Biometrics.** Small once the Android prompt question is settled.
+3. **Biometrics.** Small: androidx.biometric on Android (K3).
 4. **Location (foreground).** No CLI change, and maps uses it.
-5. **Sign-in**: OIDC first (no account needed to test), then Google, then Apple once G2 exists.
+5. **Sign-in**: OIDC first (no account needed to test), then Google (#68), then Apple (#69).
    Most apps with accounts need it.
-6. **Web view**: the in-app browser first (S), then G4, then the embedded view.
-7. **Background work**, once G1 exists.
-8. **Remote push**, once G1–G3 exist and the APNs/FCM decision is made. It's the most-asked-for
-   of the large ones, but it needs the most groundwork.
-9. **Maps**, once G4 exists and the SDK is chosen.
+6. **Web view**: the in-app browser first (S), then the embedded view.
+7. **Background work.**
+8. **Remote push**: the most-asked-for of the large ones. Its groundwork is done.
+9. **Maps**, with ferrotwin-location for the user's dot.
 10. **In-app purchases**, last: the most account setup, and Android can't be tested without a Play
     Console track.
 
-**CLI groundwork in parallel.** G1 (Info.plist fragments), G2 (entitlement values), G3 (the iOS app
-delegate) and G4 (views a capability ships) unblock items 5–9. Each is a small, self-contained
-change to `crates/ferrotwin-cli` with tests. Someone comfortable with the CLI can do them while
-items 1–4 are built, as G-numbered issues of their own (capabilities.md, "What the CLI can't
-express yet", has the recommended shapes).
+**CLI groundwork.** G1–G4, G6 and G8 are done (#26–#31). Two are left: G7 (a `FragmentActivity`), if
+biometrics turns out to need it, and G5 (native arguments with values back), which the controller
+pattern avoids (capabilities.md, "What the CLI can't express yet").
 
 **Built features these use:**
 - **Route parameters (`#[param]`):** remote push and maps usually open a screen for one item.
 - **Images from URLs (`Image(url:)`):** sign-in's profile pictures (`picture_url`) and anything a
   push shows in the app.
 - **iOS shipping (`ferrotwin run ios`, `build ios --archive`, `[ios]` signing):** G2's entitlement
-  values must follow its signing (push's `aps-environment`, Apple sign-in), and G8's StoreKit
+  values follow its signing (push's `aps-environment`, Apple sign-in), and G8's StoreKit
   configuration lives in its scheme.
 
 ## Decisions the owner should make before these are built
 
-Each is a row to add to [docs/decisions.md](../decisions.md) with status **open** (they aren't
-there yet). The spec gives the options and a recommendation.
+The spec gives the options and a recommendation. A K number is the decision's row in
+[docs/decisions.md](../decisions.md); one without a row gets one, with status **open**, when it comes up.
 
-| Spec | Decision | Recommendation |
+| Spec | Decision | Answer, or recommendation |
 |---|---|---|
-| remote-push | APNs on iOS + FCM on Android, or FCM on both | APNs + FCM |
-| maps | MapKit + Google Maps, or MapLibre on both | MapKit + Google Maps |
-| biometrics | androidx.biometric (G7, an opt-in FragmentActivity) or the framework's BiometricPrompt | androidx.biometric |
-| sign-in | Google on iOS through OIDC or the GoogleSignIn SDK; OIDC first or all three at once | OIDC for Google; OIDC first |
+| remote-push | APNs on iOS + FCM on Android, or FCM on both | **Decided** (K1): APNs + FCM; FCM on iOS later, an opt-in (#67) |
+| maps | MapKit + Google Maps, or MapLibre on both | **Decided** (K2): MapKit + Google Maps |
+| biometrics | androidx.biometric (G7, an opt-in FragmentActivity) or the framework's BiometricPrompt | **Decided** (K3): androidx.biometric, with G7 if it needs it |
+| sign-in | Google on iOS through OIDC or the GoogleSignIn SDK; OIDC first or all three at once | **Decided** (K4, K5): OIDC first (#20), then Google (#68: OIDC on iOS by default, the SDK an opt-in) and Apple (#69) |
 | all | new capabilities' screens in one shared example app (`examples/capabilities`), or one app each | one shared app |
-| location | where `open_settings` lives (the capability, or `ferrotwin::platform`) | `ferrotwin::platform`, when a second capability needs it |
+| location | where `open_settings` lives (the capability, or `ferrotwin::platform`) | `ferrotwin::platform`, when a third capability needs it |
 
 ## Proposing a design change
 

@@ -117,6 +117,16 @@ D11c: pixel parity stays the goal for the ported app (default). D13b: the app's 
 | M6 | ferrotwin.toml overrides for targetSdk, extra Gradle deps | decided | Not now. |
 | M7 | Renovate/Dependabot on the CLI's pinned versions | decided | Not now. |
 
+## Capabilities (docs/contributing/capabilities)
+
+| # | Decision | Status | Answer |
+|---|---|---|---|
+| K1 | Remote push: APNs on iOS and FCM on Android, or FCM on both | decided (2026-12-22) | APNs and FCM: no SDK on iOS. FCM on iOS later, as an opt-in, so an app whose server speaks only FCM isn't left out (#67). |
+| K2 | Maps: MapKit and Google Maps, or MapLibre on both | decided (2026-12-22) | MapKit on iOS, Google Maps on Android. |
+| K3 | Biometrics, Android's prompt: androidx.biometric, or the framework's | decided (2026-12-22) | androidx.biometric. If it needs a `FragmentActivity`, that's an opt-in (G7), so other apps' activity stays as it is. |
+| K4 | Google sign-in on iOS: OIDC in the system's browser sheet, or the GoogleSignIn SDK | decided (2026-12-22) | Both: OIDC is the default, the SDK an opt-in after it (#68). |
+| K5 | Sign-in: OIDC first, or with Google and Apple at once | decided (2026-12-22) | OIDC first (#20), then Google (#68) and Apple (#69). |
+
 ## Landing
 
 | # | Decision | Status | Answer |
@@ -131,6 +141,7 @@ That app, a production app ported from Kotlin Multiplatform, proved them; it has
 repository since 2026-11-07 (M3), and what's below about it is about that app. The decisions above are
 built, except:
 
+- **K1–K5:** what the capabilities not built yet will be (docs/contributing/README.md).
 - **D9 differs:** elements take the attributes in the table for what they have, not all of them.
   Button and Toggle are native, so they take size, margin and opacity; Spacer takes `size` and `id`;
   `frame:` is on eight elements. `docs/reference/elements.md` lists each.
