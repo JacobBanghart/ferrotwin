@@ -5,7 +5,8 @@ client with PKCE. The person signs in on the server's page, in the system's sign
 the app can't look into. The app gets tokens. iOS: `ASWebAuthenticationSession`. Android: Auth Tab,
 or a Custom Tab where the browser has none. The app has no Kotlin or Swift for it.
 
-Google's and Apple's own sign-in sheets aren't here yet (#68, #69).
+For Google there's [ferrotwin-auth-google](ferrotwin-auth-google.md), with Android's own account sheet.
+Sign in with Apple isn't here yet (#69).
 
 ## Setting it up
 
@@ -100,6 +101,7 @@ It's the old one again if the server sent none.
 | `StateMismatch` | the redirect wasn't this sign-in's: another `state`, address or issuer | let them tap again |
 | `Provider { error, description }` | the server refused, in OAuth's words: `access_denied`, `invalid_grant`, … | depends on `error`; the description is for developers |
 | `Network { message }` | the server couldn't be reached, or can't answer now (HTTP 429 or 5xx) | try again |
+| `NoAccount` | only from ferrotwin-auth-google | offer another way in |
 | `Failed { message }` | a provider that isn't filled in right, or an answer that isn't one | log it |
 
 ## What it checks, and what it doesn't

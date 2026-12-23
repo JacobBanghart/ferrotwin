@@ -12,7 +12,7 @@ spec, what blocks it, and an acceptance checklist taken from the spec.
 | [g6-doctor-capability-pins.md](g6-doctor-capability-pins.md) (done, #30) | S | cli, good first issue | nothing |
 | [biometrics.md](biometrics.md) (done, #18) | S–M | capability | nothing |
 | [location.md](location.md) | M | capability | nothing (phase 1) |
-| [sign-in.md](sign-in.md) (OIDC done, #20) | L | capability | Google (#68): nothing; Apple (#69): an entitlement an app can leave out |
+| [sign-in.md](sign-in.md) (OIDC done, #20; Google done but for the iOS SDK opt-in, #68) | L | capability | Google's SDK opt-in (#68): `packages` in `ios-features`; Apple (#69): an entitlement an app can leave out |
 | [web-view.md](web-view.md) | S + M | capability | G4 for part 2 |
 | [g1-info-plist-fragments.md](g1-info-plist-fragments.md) | S | cli | nothing |
 | [g2-entitlement-values.md](g2-entitlement-values.md) | S | cli | nothing |

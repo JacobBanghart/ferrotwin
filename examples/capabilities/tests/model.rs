@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use capabilities::{CapabilitiesModel, LockModel, Push, PushModel, SignInModel};
 use ferrotwin_auth::{AuthError, AuthPlatform};
+use ferrotwin_auth_google::{GoogleFailure, GooglePlatform, GoogleRequest};
 use ferrotwin_background::{BackgroundError, BackgroundJob, BackgroundOutcome, BackgroundPlatform};
 use ferrotwin_biometrics::{BiometricAvailability, BiometricError, BiometricKind, BiometricRequest, BiometricsPlatform};
 use ferrotwin_contacts::{ContactsPlatform, Pick};
@@ -50,6 +51,8 @@ struct Phone {
     unlocks: Mutex<Vec<(u64, BiometricRequest)>>,
     /// Each sign-in browser shown: its id, its URL, and whether it's without cookies.
     sign_ins: Mutex<Vec<(u64, String, bool)>>,
+    /// Each sheet of Google accounts shown.
+    google_sheets: Mutex<Vec<u64>>,
     /// Each form the token endpoint got.
     token_requests: Mutex<Vec<String>>,
 }
@@ -58,6 +61,16 @@ impl AuthPlatform for Phone {
     fn browse(&self, id: u64, url: String, callback_scheme: String, ephemeral: bool) {
         assert_eq!(callback_scheme, "dev.ferrotwin.capabilities");
         self.sign_ins.lock().unwrap().push((id, url, ephemeral));
+    }
+}
+
+impl GooglePlatform for Phone {
+    fn sign_in(&self, id: u64, request: GoogleRequest) {
+        assert!(request.server_client_id.ends_with(".apps.googleusercontent.com") && request.nonce.is_none());
+        self.google_sheets.lock().unwrap().push(id);
+    }
+    fn sign_out(&self) {
+        self.google_sheets.lock().unwrap().clear();
     }
 }
 
@@ -249,6 +262,7 @@ static SERIAL: Mutex<()> = Mutex::new(());
 fn phone() -> Arc<Phone> {
     let phone = Arc::new(Phone::default());
     ferrotwin_auth::install_auth_platform(phone.clone());
+    ferrotwin_auth_google::install_google_platform(phone.clone());
     ferrotwin_http::install_http_platform(phone.clone());
     ferrotwin_http::set_backend(ferrotwin_http::Backend::Platform);
     ferrotwin_biometrics::install_biometrics_platform(phone.clone());
@@ -607,7 +621,7 @@ fn a_prompt_unlocks_and_a_cancelled_one_stays_locked() {
 }
 
 #[test]
-fn a_sign_in_gets_tokens_and_refreshes_them() {
+fn a_sign_in_gets_tokens_and_refreshes_them_and_google_says_who() {
     let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
     let phone = phone();
     let screen = SignInModel::shared();
@@ -657,4 +671,18 @@ fn a_sign_in_gets_tokens_and_refreshes_them() {
     let requests = phone.token_requests.lock().unwrap();
     assert_eq!(requests.len(), 3);
     assert!(requests[1].contains("refresh_token=refresh-1") && requests[2].contains("refresh_token=refresh-2"), "{requests:?}");
+
+    // With Google, in the phone's own sheet.
+    let sheet = |count: usize| phone.google_sheets.lock().unwrap()[count - 1];
+    screen.sign_in_with_google();
+    ferrotwin_auth_google::google_failed(sheet(1), GoogleFailure::NoAccount);
+    answered(6);
+    assert_eq!(screen.status(), "Not signed in: no account on the phone");
+    screen.sign_in_with_google();
+    // {"sub":"42","name":"Ada"}, in a token of no worth.
+    ferrotwin_auth_google::google_signed_in(sheet(2), "e30.eyJzdWIiOiI0MiIsIm5hbWUiOiJBZGEifQ.c2ln".into());
+    answered(7);
+    assert_eq!(screen.status(), "Google says Ada");
+    screen.sign_out_of_google();
+    assert!(phone.google_sheets.lock().unwrap().is_empty());
 }

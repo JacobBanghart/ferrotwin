@@ -8,6 +8,11 @@ appId: dev.ferrotwin.capabilities
     commands:
       - launchApp:
           clearState: true
+# Once the screen is there: scrolling sooner goes past the button, which is near the top, for good.
+- extendedWaitUntil:
+    visible: Capabilities
+    timeout: 60000
+    optional: true
 # 60 s: on iOS each look at the screen is slow with the web view further down.
 - scrollUntilVisible:
     element:

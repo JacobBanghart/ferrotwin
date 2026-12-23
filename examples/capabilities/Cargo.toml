@@ -15,7 +15,8 @@ crate-type = ["lib", "cdylib", "staticlib"]
 ferrotwin.workspace = true
 # The capabilities no other example installs: with them here, scripts/verify compiles their
 # Kotlin and Swift adapters, and flows/ drives them on a phone.
-ferrotwin-auth = { path = "../../crates/ferrotwin-auth" }
+ferrotwin-auth.workspace = true
+ferrotwin-auth-google = { path = "../../crates/ferrotwin-auth-google" }
 ferrotwin-background = { path = "../../crates/ferrotwin-background" }
 ferrotwin-biometrics = { path = "../../crates/ferrotwin-biometrics" }
 ferrotwin-contacts = { path = "../../crates/ferrotwin-contacts" }

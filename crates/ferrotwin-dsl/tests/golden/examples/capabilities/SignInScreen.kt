@@ -203,6 +203,24 @@ fun SignInScreen(modifier: Modifier = Modifier, store: SignInStore = SignInStore
                 Text("Refresh")
             }
         }
+        Row(
+            modifier = Modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = { store.model.signInWithGoogle() },
+                modifier = Modifier.testTag("auth-google"),
+            ) {
+                Text("Sign in with Google")
+            }
+            TextButton(
+                onClick = { store.model.signOutOfGoogle() },
+                modifier = Modifier.testTag("auth-google-out"),
+            ) {
+                Text("Sign out of Google")
+            }
+        }
         Text(
             text = store.status,
             style = MaterialTheme.typography.bodyLarge,

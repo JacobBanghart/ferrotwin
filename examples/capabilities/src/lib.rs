@@ -6,6 +6,7 @@
 //! on a phone.
 
 use ferrotwin_auth::{AuthError, AuthTokens};
+use ferrotwin_auth_google::{GoogleCredential, GoogleRequest};
 use ferrotwin_background::{BackgroundError, BackgroundJob, BackgroundOutcome, BackgroundRun};
 use ferrotwin_biometrics::{BiometricError, BiometricRequest};
 use ferrotwin_contacts::Pick;
@@ -756,6 +757,19 @@ const CLIENT: &str = "interactive.public";
 /// The scheme is ferrotwin.toml's `[auth] redirect-scheme`.
 const SIGNED_IN: &str = "dev.ferrotwin.capabilities:/signed-in";
 
+/// Clients of a Google Cloud project of your own, to sign in with Google. These are made up: Google
+/// says so on its page, and Android's sheet ends without an account.
+const GOOGLE_SERVER: &str = "000000000000-server.apps.googleusercontent.com";
+const GOOGLE_IOS: &str = "000000000000-ios.apps.googleusercontent.com";
+
+/// How signing in with Google ended, on the screen.
+pub fn google_line(result: &Result<GoogleCredential, AuthError>) -> String {
+    match result {
+        Ok(who) => format!("Google says {}", who.name.as_ref().or(who.email.as_ref()).unwrap_or(&who.user)),
+        Err(e) => format!("Not signed in: {e}"),
+    }
+}
+
 /// How a sign-in or a refresh ended, on the screen.
 pub fn sign_in_line(result: &Result<AuthTokens, AuthError>) -> String {
     match result {
@@ -768,7 +782,7 @@ pub fn sign_in_line(result: &Result<AuthTokens, AuthError>) -> String {
 }
 
 ferrotwin::screen! {
-    /// Signing in on a server's own page, and a new access token without it.
+    /// Signing in on a server's own page, and a new access token without it; and with Google.
     pub struct SignIn {
         status: String,
         asked: u32,
@@ -796,6 +810,21 @@ ferrotwin::screen! {
                 Ok(provider) => ferrotwin_auth::sign_in(&ferrotwin_auth::OidcProvider { ephemeral, extra, ..provider }, answered),
                 Err(e) => answered(Err(e)),
             });
+        }
+
+        fn sign_in_with_google(&mut self) {
+            self.asking();
+            ferrotwin_auth_google::sign_in(&GoogleRequest::new(GOOGLE_SERVER, GOOGLE_IOS), |result| {
+                SignInModel::shared().update(|s| {
+                    s.status = google_line(&result);
+                    s.answers += 1;
+                });
+            });
+        }
+
+        fn sign_out_of_google(&mut self) {
+            ferrotwin_auth_google::sign_out();
+            self.status = "Signed out of Google".into();
         }
 
         fn refresh(&mut self) {
@@ -830,6 +859,10 @@ ferrotwin::screen! {
                 Button("Sign in", action: sign_in, id: "auth-sign-in")
                 Button("With cookies", action: sign_in_shared, style: plain, id: "auth-sign-in-shared")
                 Button("Refresh", action: refresh, style: plain, id: "auth-refresh")
+            }
+            Row(gap: 8) {
+                Button("Sign in with Google", action: sign_in_with_google, style: plain, id: "auth-google")
+                Button("Sign out of Google", action: sign_out_of_google, style: plain, id: "auth-google-out")
             }
             Text(status, id: "auth-status")
             Text(answers_line, id: "auth-answers")

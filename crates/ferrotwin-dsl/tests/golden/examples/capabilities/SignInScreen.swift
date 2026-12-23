@@ -92,6 +92,26 @@ struct SignInScreen: View {
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("auth-refresh")
             }
+            HStack(spacing: 8) {
+                Button {
+                    store.model.signInWithGoogle()
+                } label: {
+                    Text("Sign in with Google")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("auth-google")
+                Button {
+                    store.model.signOutOfGoogle()
+                } label: {
+                    Text("Sign out of Google")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("auth-google-out")
+            }
             Text(store.status)
                 .accessibilityIdentifier("auth-status")
             Text(store.answersLine)

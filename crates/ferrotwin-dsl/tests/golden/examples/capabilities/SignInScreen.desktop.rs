@@ -148,6 +148,63 @@ pub fn __ferrotwin_desktop_capabilities_SignIn() -> ::ferrotwin::desktop::Screen
                 children
                     .push(
                         div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(8f32))
+                            .children({
+                                let mut children: ::std::vec::Vec<
+                                    ::ferrotwin::desktop::gpui::AnyElement,
+                                > = ::std::vec::Vec::new();
+                                children
+                                    .push(
+                                        {
+                                            let model = model.clone();
+                                            ui.button(
+                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                    "auth-google",
+                                                ),
+                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                    ::std::string::String::from("Sign in with Google"),
+                                                ),
+                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                &button_look,
+                                                move |_| {
+                                                    model.sign_in_with_google();
+                                                },
+                                            )
+                                        }
+                                            .flex_none()
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        {
+                                            let model = model.clone();
+                                            ui.button(
+                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                    "auth-google-out",
+                                                ),
+                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                    ::std::string::String::from("Sign out of Google"),
+                                                ),
+                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                &button_look,
+                                                move |_| {
+                                                    model.sign_out_of_google();
+                                                },
+                                            )
+                                        }
+                                            .flex_none()
+                                            .into_any_element(),
+                                    );
+                                children
+                            })
+                            .into_any_element(),
+                    );
+                children
+                    .push(
+                        div()
                             .child(
                                 ::ferrotwin::__private::ViewText::view_text(&model.status()),
                             )

@@ -1,0 +1,53 @@
+# Signing in with Google (ferrotwin-auth-google), as far as it goes without a Google Cloud project of
+# one's own: Google's page on iOS, which doesn't know the made-up client; on Android, on a phone with
+# no Google account, the system's screens for adding one, or with older Google Play services an
+# answer at once. Needs the network.
+appId: dev.ferrotwin.capabilities
+---
+- runFlow: subflows/open-sign-in.yaml
+- tapOn:
+    id: auth-google
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # iOS asks whether the app may use google.com.
+      - extendedWaitUntil:
+          visible: Continue
+          timeout: 60000
+      - tapOn: Continue
+      - extendedWaitUntil:
+          visible: .*(invalid_client|OAuth client was not found|Access blocked).*
+          timeout: 60000
+      - takeScreenshot: ${OUT}-page
+      - tapOn:
+          text: Cancel
+          index: 0
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Not signed in: .*|.*Google Accounts|Sign in with ease"
+          timeout: 60000
+      - takeScreenshot: ${OUT}-sheet
+      - repeat:
+          times: 4
+          while:
+            notVisible: "Not signed in: .*"
+          commands:
+            - back
+- extendedWaitUntil:
+    visible:
+      id: auth-answers
+      text: Asked ×1, answered ×1
+    timeout: 60000
+- takeScreenshot: ${OUT}-end
+- assertVisible:
+    id: auth-status
+    text: "Not signed in: .*"
+
+# And out again: on Android the system forgets the account, if there was one.
+- tapOn:
+    id: auth-google-out
+- assertVisible: Signed out of Google

@@ -1,0 +1,42 @@
+[package]
+name = "ferrotwin-auth-google"
+description = "Sign in with Google from Rust: Android's account sheet (Credential Manager), and Google's page in iOS's sign-in browser"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+# The ID token's payload.
+base64 = "0.23"
+log = "0.4"
+serde_json = "1"
+# ferrotwin::task::on_main: answers reach the app on the UI thread, outside any action.
+ferrotwin.workspace = true
+# iOS's way: Google is an OpenID Connect server like any other there. And AuthError.
+ferrotwin-auth.workspace = true
+uniffi.workspace = true
+
+[dev-dependencies]
+# A fake server for iOS's way.
+ferrotwin-http.workspace = true
+
+[package.metadata.ferrotwin]
+name = "auth-google"
+android-namespace = "dev.ferrotwin.auth.google"
+android-install = "dev.ferrotwin.auth.google.TwinAuthGoogle.install"
+# Credential Manager, the half of it that's Google Play services (all of it before Android 14),
+# and Google's request and answer in it; play-services-base: whether the phone has Google Play
+# services.
+android-dependencies = [
+    "androidx.credentials:credentials:1.6.0",
+    "androidx.credentials:credentials-play-services-auth:1.6.0",
+    "com.google.android.libraries.identity.googleid:googleid:1.2.1",
+    "com.google.android.gms:play-services-base:18.9.0",
+    "androidx.activity:activity-ktx:1.13.0",
+]
+# No iOS adapter: ferrotwin-auth's shows the page, and the rest is Rust.
+
+[lints]
+workspace = true

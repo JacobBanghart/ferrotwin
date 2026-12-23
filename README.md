@@ -84,6 +84,7 @@ maestro test flows/
   | `ferrotwin-secure` | small secrets encrypted on the phone: the Keychain, the Android Keystore |
   | `ferrotwin-biometrics` | is it the phone's owner: Face ID, Touch ID, Android's biometric prompt, or the PIN |
   | `ferrotwin-auth` | sign in with an OpenID Connect or OAuth 2 server, in the system's sign-in browser |
+  | `ferrotwin-auth-google` | sign in with Google: Android's account sheet, Google's page on iOS |
   | `ferrotwin-location` | where the phone is: one fix, or fixes while the app is in front |
   | `ferrotwin-web` | web pages without leaving the app: the system's in-app browser, and a web view in a screen with a bridge to Rust |
   | `ferrotwin-background` | Rust work while the app isn't open (sync, cleanup), when the system allows |
