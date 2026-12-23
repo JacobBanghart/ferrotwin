@@ -28,7 +28,9 @@ background, as far as each platform allows.
 
 ## One push service or two
 
-**Decided: A** (K1 in docs/decisions.md). B's iOS side comes later as an opt-in (#67).
+**Decided: A** (K1 in docs/decisions.md). B's iOS side is an opt-in, the crate's
+`ios-fcm` feature (#67), built after it: Firebase's delegate proxies are off, and TwinPush hands it the
+device token.
 
 | | **A. APNs on iOS, FCM on Android** | **B. FCM on both** |
 |---|---|---|

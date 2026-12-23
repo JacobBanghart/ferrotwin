@@ -1,7 +1,8 @@
-# ferrotwin's iOS CI: scripts/verify ios, one app per job (each example, and `ferrotwin new`'s
-# starter), on GitHub's macOS runners (free for a public repository). Each app is generated, its
-# static libraries built for device and simulator, its XcodeGen project made, and the app built
-# for the simulator (no signing), then its Maestro flows run on a simulator (scripts/ios-flows).
+# ferrotwin's iOS CI: scripts/verify ios, one app per job (each example, the capabilities example
+# again with ferrotwin-push's `ios-fcm`, and `ferrotwin new`'s starter), on GitHub's macOS runners
+# (free for a public repository). Each app is generated, its static libraries built for device and
+# simulator, its XcodeGen project made, and the app built for the simulator (no signing), then its
+# Maestro flows run on a simulator (scripts/ios-flows).
 #
 # Runs on a push to main or a v* tag, monthly and by hand. A pull request runs it once it has the
 # `ios` label (adding the label starts it): put it on a PR that touches Swift, the iOS project or
@@ -55,8 +56,11 @@ jobs:
         # Each app runs all of its flows on the iOS simulator but background-*.yaml and
         # web-view*.yaml (driven by adb, Android only). An `include` with `flows:` would list
         # an app's instead (`none` for none).
+        include:
+          # The capabilities example with ferrotwin-push's `ios-fcm`: nothing else compiles that Swift.
+          - { app: fcm, flows: push }
     env:
-      APP: ${{ matrix.app == 'starter' && 'target/starter' || format('examples/{0}', matrix.app) }}
+      APP: ${{ matrix.app == 'starter' && 'target/starter' || matrix.app == 'fcm' && 'examples/capabilities' || format('examples/{0}', matrix.app) }}
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
@@ -66,9 +70,9 @@ jobs:
       - run: brew install xcodegen
       - uses: Swatinem/rust-cache@v2
         with:
-          key: "ios-${{ matrix.app }}"
+          key: "ios-${{ matrix.app == 'fcm' && 'capabilities' || matrix.app }}"
           # Saved from main only: a PR's runs would fill the cache with keys main's never use.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.app != 'fcm' }}
       - run: xcodebuild -version
       # `ferrotwin new`'s app, made from this checkout with its lock file (as scripts/verify). The
       # cache restores target/, so a starter from an earlier run may be there: made again, its own
@@ -81,6 +85,11 @@ jobs:
           cargo run -q --locked -p ferrotwin-cli -- new "$APP" --path "$PWD"
           cp Cargo.lock "$APP/"
           [ ! -d "$RUNNER_TEMP/starter-target" ] || mv "$RUNNER_TEMP/starter-target" "$APP/target"
+      - name: Turn on ios-fcm
+        if: matrix.app == 'fcm'
+        run: |
+          sed -i '' 's|^ferrotwin-push = { path = "\(.*\)" }|ferrotwin-push = { path = "\1", features = ["ios-fcm"] }|' "$APP/Cargo.toml"
+          grep 'ios-fcm' "$APP/Cargo.toml"
       - run: cargo run -q --locked -p ferrotwin-cli -- doctor --platform ios --app "$APP"
       - run: cargo run -q --locked -p ferrotwin-cli -- build ios --app "$APP"
       # App Store Connect rejects an app that references CNContactStore without

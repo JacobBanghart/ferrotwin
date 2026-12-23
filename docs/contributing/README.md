@@ -74,7 +74,7 @@ The spec gives the options and a recommendation. A K number is the decision's ro
 
 | Spec | Decision | Answer, or recommendation |
 |---|---|---|
-| remote-push | APNs on iOS + FCM on Android, or FCM on both | **Decided** (K1): APNs + FCM; FCM on iOS later, an opt-in (#67) |
+| remote-push | APNs on iOS + FCM on Android, or FCM on both | **Decided** (K1): APNs + FCM; FCM on iOS is an opt-in (`ios-fcm`, #67) |
 | maps | MapKit + Google Maps, or MapLibre on both | **Decided** (K2): MapKit + Google Maps |
 | biometrics | androidx.biometric (G7, an opt-in FragmentActivity) or the framework's BiometricPrompt | **Decided** (K3): androidx.biometric, which needs no G7 |
 | sign-in | Google on iOS through OIDC or the GoogleSignIn SDK; OIDC first or all three at once | **Decided** (K4, K5): OIDC first (#20), then Google (#68: OIDC on iOS by default, the SDK an opt-in) and Apple (#69) |
