@@ -10,6 +10,7 @@ struct TwinApp: App {
         TwinPlatform.start(backup: false)
         TwinDialogs.install()
         TwinBackground.install()
+        TwinBiometrics.install()
         TwinContacts.install()
         TwinHaptics.install()
         TwinLocation.install()
@@ -90,6 +91,8 @@ struct TwinRoute: View {
             CapabilitiesScreen()
         case "Push":
             PushScreen()
+        case "Lock":
+            LockScreen()
         default:
             Text("No screen named \(key)")
         }

@@ -1,10 +1,11 @@
 //! The capabilities example: the phone's address book, photo library and camera, haptics,
 //! analytics, the share sheet, secure storage, location, the in-app browser, background work,
-//! push notifications and a web view in the screen, from Rust, one button each, with what each answered. It's here so that `scripts/verify`
-//! compiles every capability's adapters (one no example installs is compiled by nothing), and so
+//! push notifications, biometrics and a web view in the screen, from Rust, one button each, with what
+//! each answered. It's here so that `scripts/verify` compiles every capability's adapters (one no example installs is compiled by nothing), and so
 //! flows/ can drive the real ones on a phone.
 
 use ferrotwin_background::{BackgroundError, BackgroundJob, BackgroundOutcome, BackgroundRun};
+use ferrotwin_biometrics::{BiometricError, BiometricRequest};
 use ferrotwin_contacts::Pick;
 use ferrotwin_location::{LocationAccuracy, LocationError, LocationFix, LocationRequest, LocationUpdates, LocationWatch};
 use ferrotwin::navigation;
@@ -339,6 +340,10 @@ ferrotwin::screen! {
             navigation::push(Push::ROUTE);
         }
 
+        fn open_lock(&mut self) {
+            navigation::push(Lock::ROUTE);
+        }
+
         fn buzz(&mut self) {
             ferrotwin_haptics::play(ferrotwin_haptics::Haptic::Warning);
             self.haptic = "Played a warning".into();
@@ -542,6 +547,7 @@ ferrotwin::screen! {
             Row(gap: 8) {
                 Button("Buzz", action: buzz, id: "caps-buzz")
                 Button("Push notifications", action: open_push, style: plain, id: "caps-push")
+                Button("Biometrics", action: open_lock, style: plain, id: "caps-lock")
             }
             Text(haptic, id: "caps-haptic")
             Button("Send an event", action: track, id: "caps-track")
@@ -660,6 +666,76 @@ ferrotwin::screen! {
             Text(token, id: "push-token")
             Text(received_line, id: "push-received")
             Text(opened, id: "push-opened")
+        }
+    }
+}
+
+/// How a prompt ended, on the screen.
+pub fn unlock_line(result: &Result<(), BiometricError>) -> String {
+    match result {
+        Ok(()) => "Unlocked".into(),
+        Err(e) => format!("Still locked: {e}"),
+    }
+}
+
+ferrotwin::screen! {
+    /// Biometrics: what the phone has, and how each prompt ended.
+    pub struct Lock {
+        /// What the phone can do now: read when the screen starts, back from Settings too.
+        can: String,
+        status: String,
+        asked: u32,
+        /// One for each time it asked.
+        answers: u32,
+    }
+
+    impl Lock {
+        fn look(&mut self) {
+            let kind = ferrotwin_biometrics::kind().map_or("Biometrics".to_owned(), |kind| format!("{kind:?}"));
+            self.can = format!("{kind}: {:?}, or PIN: {:?}", ferrotwin_biometrics::availability(false), ferrotwin_biometrics::availability(true));
+        }
+
+        fn unlock(&mut self) {
+            self.ask(BiometricRequest { cancel_label: Some("Not now".into()), ..BiometricRequest::new("Show what's locked") });
+        }
+
+        fn unlock_or_pin(&mut self) {
+            self.ask(BiometricRequest { allow_device_credential: true, ..BiometricRequest::new("Show what's locked") });
+        }
+
+        fn ask(&mut self, request: BiometricRequest) {
+            self.status = "Asking".into();
+            self.asked += 1;
+            ferrotwin_biometrics::authenticate(request, |result| {
+                LockModel::shared().update(|s| {
+                    s.status = unlock_line(&result);
+                    s.answers += 1;
+                    // A refused Face ID, or too many tries, changes it.
+                    s.look();
+                });
+            });
+        }
+
+        fn answers_line(&self) -> String {
+            format!("Asked ×{}, answered ×{}", self.asked, self.answers)
+        }
+
+        fn back(&mut self) {
+            navigation::back();
+        }
+    }
+
+    view(on_start: look) {
+        Column(gap: 12, padding: 16) {
+            Button("‹ Back", action: back, style: plain, id: "bio-back")
+            Text("Biometrics", style: title)
+            Text(can, id: "bio-can")
+            Row(gap: 8) {
+                Button("Unlock", action: unlock, id: "bio-unlock")
+                Button("Unlock or PIN", action: unlock_or_pin, style: plain, id: "bio-unlock-pin")
+            }
+            Text(status, id: "bio-status")
+            Text(answers_line, id: "bio-answers")
         }
     }
 }

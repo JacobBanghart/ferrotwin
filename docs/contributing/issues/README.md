@@ -10,7 +10,7 @@ spec, what blocks it, and an acceptance checklist taken from the spec.
 | [share.md](share.md) | S | capability, good first issue | nothing |
 | [secure-storage.md](secure-storage.md) | M | capability | nothing |
 | [g6-doctor-capability-pins.md](g6-doctor-capability-pins.md) (done, #30) | S | cli, good first issue | nothing |
-| [biometrics.md](biometrics.md) | S–M | capability, needs decision | the Android prompt decision; maybe G7 |
+| [biometrics.md](biometrics.md) (done, #18) | S–M | capability | nothing |
 | [location.md](location.md) | M | capability | nothing (phase 1) |
 | [sign-in.md](sign-in.md) | L | capability, needs decision | G2 for Apple; secure storage recommended |
 | [web-view.md](web-view.md) | S + M | capability | G4 for part 2 |
@@ -21,7 +21,7 @@ spec, what blocks it, and an acceptance checklist taken from the spec.
 | [background-work.md](background-work.md) | M | capability, blocked | G1 |
 | [remote-push.md](remote-push.md) | L | capability, needs decision, blocked | G1, G2, G3; the APNs/FCM decision |
 | [maps.md](maps.md) | L | capability, needs decision, blocked | G4; the SDK decision |
-| [g7-fragment-activity.md](g7-fragment-activity.md) | S | cli, needs decision | the biometrics decision |
+| [g7-fragment-activity.md](g7-fragment-activity.md) (not needed) | S | cli | nothing |
 | [g8-storekit-configuration.md](g8-storekit-configuration.md) | S | cli | nothing |
 | [in-app-purchases.md](in-app-purchases.md) | L | capability, blocked | G8; store accounts; the app's server |
 | [g5-native-callbacks-with-values.md](g5-native-callbacks-with-values.md) | S–M | cli, needs decision | decision C3; only if the controller pattern isn't enough |

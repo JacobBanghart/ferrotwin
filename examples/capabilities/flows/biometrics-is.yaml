@@ -1,0 +1,13 @@
+# Biometrics, for flows/biometrics.sh: how the last prompt ended (STATUS), and that each prompt so
+# far was answered once (ANSWERS).
+appId: dev.ferrotwin.capabilities
+---
+- extendedWaitUntil:
+    visible:
+      id: bio-status
+      text: ${STATUS}
+    timeout: 20000
+- assertVisible:
+    id: bio-answers
+    text: Asked ×${ANSWERS}, answered ×${ANSWERS}
+- takeScreenshot: ${OUT}

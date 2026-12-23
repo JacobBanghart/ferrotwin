@@ -870,6 +870,7 @@ dependencies = [
  "ferrotwin",
  "ferrotwin-apps",
  "ferrotwin-background",
+ "ferrotwin-biometrics",
  "ferrotwin-contacts",
  "ferrotwin-haptics",
  "ferrotwin-location",
@@ -1726,6 +1727,15 @@ dependencies = [
 name = "ferrotwin-background"
 version = "0.6.0"
 dependencies = [
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-biometrics"
+version = "0.6.0"
+dependencies = [
+ "ferrotwin",
  "log",
  "uniffi",
 ]

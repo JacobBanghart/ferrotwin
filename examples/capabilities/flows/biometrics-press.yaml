@@ -1,0 +1,10 @@
+# Biometrics, for flows/biometrics.sh: ask (BUTTON), and press one of the prompt's own buttons
+# (PRESS). Android: iOS has them only once a try didn't match (biometrics-again.yaml).
+appId: dev.ferrotwin.capabilities
+---
+- tapOn:
+    id: ${BUTTON}
+- extendedWaitUntil:
+    visible: ${PRESS}
+    timeout: 60000
+- tapOn: ${PRESS}

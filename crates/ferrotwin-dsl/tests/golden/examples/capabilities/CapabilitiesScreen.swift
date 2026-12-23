@@ -232,6 +232,15 @@ private struct CapabilitiesPart1: View {
                 }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("caps-push")
+                Button {
+                    store.model.openLock()
+                } label: {
+                    Text("Biometrics")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("caps-lock")
             }
             Text(store.haptic)
                 .accessibilityIdentifier("caps-haptic")

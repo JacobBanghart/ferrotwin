@@ -82,6 +82,7 @@ maestro test flows/
   | `ferrotwin-haptics` | tap, warning, error and alarm haptics |
   | `ferrotwin-share` | the share sheet: text, a link or files, to what the user picks |
   | `ferrotwin-secure` | small secrets encrypted on the phone: the Keychain, the Android Keystore |
+  | `ferrotwin-biometrics` | is it the phone's owner: Face ID, Touch ID, Android's biometric prompt, or the PIN |
   | `ferrotwin-location` | where the phone is: one fix, or fixes while the app is in front |
   | `ferrotwin-web` | web pages without leaving the app: the system's in-app browser, and a web view in a screen with a bridge to Rust |
   | `ferrotwin-background` | Rust work while the app isn't open (sync, cleanup), when the system allows |
@@ -109,7 +110,7 @@ simulator.
 
 ## What's not there yet
 
-- **More capabilities.** There's no biometrics, sign-in, maps or in-app purchases yet. Each one has a spec ready
+- **More capabilities.** There's no sign-in, maps or in-app purchases yet. Each one has a spec ready
   to build in [docs/contributing/capabilities/](docs/contributing/capabilities/), and they're
   ordered in [docs/contributing/](docs/contributing/README.md).
 - **A real iPhone.** Everything on iOS has run on the simulator only. The .ipa that `--archive`

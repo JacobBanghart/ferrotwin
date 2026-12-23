@@ -1,0 +1,14 @@
+# Biometrics on iOS, for flows/biometrics.sh: a face didn't match, and iOS asks what to do. Presses
+# PRESS.
+appId: dev.ferrotwin.capabilities
+---
+- extendedWaitUntil:
+    visible: ${PRESS}
+    timeout: 20000
+# As in biometrics-tap.yaml: a tap that ends a session can be lost.
+- repeat:
+    times: 5
+    while:
+      visible: ${PRESS}
+    commands:
+      - tapOn: ${PRESS}

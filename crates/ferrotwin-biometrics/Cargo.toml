@@ -1,0 +1,31 @@
+[package]
+name = "ferrotwin-biometrics"
+description = "Ask that the phone's owner is there, with Face ID, Touch ID or Android's biometric prompt"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+log = "0.4"
+# ferrotwin::task::on_main: answers reach the app on the UI thread, outside any action.
+ferrotwin.workspace = true
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "biometrics"
+android-namespace = "dev.ferrotwin.biometrics"
+android-install = "dev.ferrotwin.biometrics.TwinBiometrics.install"
+# ActivityResultRegistry, for the PIN screen before Android 11; and Google's prompt, with what it
+# needs on each Android version. From 1.4 it prompts from the generated ComponentActivity. Its
+# manifest declares USE_BIOMETRIC and USE_FINGERPRINT, which nobody is asked for.
+android-dependencies = ["androidx.activity:activity-ktx:1.13.0", "androidx.biometric:biometric:1.4.0"]
+ios-install = "TwinBiometrics.install"
+ios-frameworks = ["LocalAuthentication"]
+# iOS shows this the first time the app uses Face ID, and ends an app that has none: the app's
+# [biometrics] face-id-reason.
+ios-info = { NSFaceIDUsageDescription = "face-id-reason" }
+
+[lints]
+workspace = true
