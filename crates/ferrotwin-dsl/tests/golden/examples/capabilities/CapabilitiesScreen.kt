@@ -348,6 +348,12 @@ private fun ColumnScope.CapabilitiesPart1(store: CapabilitiesStore) {
         ) {
             Text("Sign in")
         }
+        TextButton(
+            onClick = { store.model.openPlaces() },
+            modifier = Modifier.testTag("caps-map"),
+        ) {
+            Text("Map")
+        }
     }
     Text(
         text = store.analytics,

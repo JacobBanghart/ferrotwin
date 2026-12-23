@@ -1,0 +1,84 @@
+# The map (ferrotwin-maps): it opens on its five pins; a tapped pin is heard, one the app selects
+# isn't; the app's camera and the user's own. Nothing asks for the user's location. On Android it needs a
+# Google Maps key in the example's ferrotwin.toml: without one Google's map is blank, pins and all.
+appId: dev.ferrotwin.capabilities
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: unset
+- scrollUntilVisible:
+    element:
+      id: caps-map
+- tapOn:
+    id: caps-map
+- extendedWaitUntil:
+    visible:
+      id: map-selected
+      text: "Selected: nothing (tapped ×0)"
+    timeout: 15000
+# Every pin, by its title, as a screen reader finds it.
+- extendedWaitUntil:
+    visible: .*Buckingham Palace.*
+    timeout: 60000
+- assertVisible: .*British Museum.*
+- assertVisible: .*Tower Bridge.*
+- takeScreenshot: ${OUT}-fitted
+
+- tapOn: .*British Museum.*
+- extendedWaitUntil:
+    visible:
+      id: map-selected
+      text: "Selected: museum (tapped ×1)"
+    timeout: 10000
+- takeScreenshot: ${OUT}-tapped
+
+- tapOn:
+    id: map-select
+- assertVisible:
+    id: map-selected
+    text: "Selected: bridge (tapped ×1)"
+- waitForAnimationToEnd
+- takeScreenshot: ${OUT}-selected
+- tapOn:
+    id: map-clear
+- assertVisible:
+    id: map-selected
+    text: "Selected: nothing (tapped ×1)"
+
+# 2 km across, the same on both: the other pins are outside it.
+- tapOn:
+    id: map-go
+- extendedWaitUntil:
+    notVisible: .*Buckingham Palace.*
+    timeout: 15000
+- assertVisible: .*St Paul's Cathedral.*
+- waitForAnimationToEnd
+- takeScreenshot: ${OUT}-cathedral
+
+# Without the permission: no prompt, no dot.
+- tapOn:
+    id: map-me
+- waitForAnimationToEnd
+- assertVisible:
+    id: map-me
+- takeScreenshot: ${OUT}-me
+
+# The user's own move: up and down too, on a map in a screen.
+- swipe:
+    start: 50%, 40%
+    end: 50%, 25%
+    duration: 600
+- extendedWaitUntil:
+    visible:
+      id: map-moved
+      text: "Moved to .* km across"
+    timeout: 15000
+- takeScreenshot: ${OUT}-moved
+
+# And back to all of them.
+- tapOn:
+    id: map-fit
+- extendedWaitUntil:
+    visible: .*Buckingham Palace.*
+    timeout: 15000

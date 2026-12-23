@@ -1,7 +1,7 @@
 # The capabilities example: ferrotwin-contacts, ferrotwin-photos, ferrotwin-haptics, ferrotwin-posthog,
 # ferrotwin-share, ferrotwin-secure, ferrotwin-location, ferrotwin-web, ferrotwin-background,
-# ferrotwin-push, ferrotwin-biometrics, ferrotwin-auth, ferrotwin-auth-google and ferrotwin-auth-apple, one button
-# each, and what each answered.
+# ferrotwin-push, ferrotwin-biometrics, ferrotwin-auth, ferrotwin-auth-google, ferrotwin-auth-apple and
+# ferrotwin-maps, one button each, and what each answered.
 # flows/ drives the real adapters on a phone.
 
 [app]
@@ -65,6 +65,11 @@ ios-firebase-app-id = "1:000000000000:ios:0000000000000000"
 ios-firebase-api-key = "A00000000000000000000000000000000000000"
 # The channel for a message that names none; `start` makes it.
 android-channel = "news"
+
+[maps]
+# A Google Maps key of your own, for Android's map to have streets on it (docs/reference/ferrotwin-maps.md).
+# This one is made up: the map is blank there, pins and all.
+android-api-key = "made-up"
 
 [background]
 # Every job's name: iOS needs each in Info.plist, and one that isn't here is refused.

@@ -570,9 +570,10 @@ with today's `Native` arguments:
 - Everything else goes through the capability's Rust API, keyed by that name. The app calls
   `ferrotwin_maps::set_markers("home", markers)` in an action and `ferrotwin_maps::on_select("home",
   |id| …)` in `on_enter`.
-- The capability's Rust tells the adapter (`MapsPlatform::markers_changed(map, markers)`). The
-  adapter keeps observable state per name: a Compose `mutableStateMapOf`, an `@Observable` in
-  Swift. The view the capability ships reads it. User input goes from the view to Rust through
+- The capability's Rust keeps the state, by name, and tells the adapter it changed
+  (`MapsPlatform::changed(map)`). The view reads it again from Rust (`maps_state(map)`) into what its
+  framework observes: a Compose `mutableStateOf`, an `@Observable` in Swift. (Where the platform's view has
+  the state, as a web page does, Rust tells the adapter what to do instead: ferrotwin-web.) User input goes from the view to Rust through
   the capability's exported functions (`maps_selected(map, id)`), and then to the handler on the
   UI thread.
 - Unit tests drive it with a fake platform, as with any capability: what the app set and what a

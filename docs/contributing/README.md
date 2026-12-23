@@ -30,7 +30,7 @@ posthog). These pages are for building the next ones without having to ask how.
 | Web view and in-app browser | [web-view.md](capabilities/web-view.md) | S + M | **Done**: ferrotwin-web's in-app browser and embedded view (#21) |
 | Background work | [background-work.md](capabilities/background-work.md) | M | **Done** (Android run on the emulator; iOS checked by swift-check-linux, not yet on a device): ferrotwin-background (#22) |
 | Remote push | [remote-push.md](capabilities/remote-push.md) | L | **Done** (messages faked on the emulator and the simulator; not yet sent through FCM or APNs): ferrotwin-push (#23) |
-| Maps | [maps.md](capabilities/maps.md) | L | nothing (G4 and ferrotwin-location are done) |
+| Maps | [maps.md](capabilities/maps.md) | L | **Done**: ferrotwin-maps (#24) |
 | In-app purchases | [in-app-purchases.md](capabilities/in-app-purchases.md) | L | store accounts; the app's server (G8 is done) |
 
 S is a few days of work, M a week or two, L several weeks, for someone new to ferrotwin, including
@@ -52,7 +52,7 @@ need, then what waits on CLI work or accounts.
 6. **Web view**: the in-app browser first (S), then the embedded view.
 7. **Background work.**
 8. **Remote push**: the most-asked-for of the large ones. Done (#23).
-9. **Maps**, with ferrotwin-location for the user's dot.
+9. **Maps**, with ferrotwin-location for the user's dot. Done (#24).
 10. **In-app purchases**, last: the most account setup, and Android can't be tested without a Play
     Console track.
 

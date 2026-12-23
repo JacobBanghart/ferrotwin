@@ -354,6 +354,27 @@ pub fn __ferrotwin_desktop_capabilities_Capabilities() -> ::ferrotwin::desktop::
                                                             .into_any_element(),
                                                     );
                                                 children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "caps-map",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Map"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.open_places();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
                                             })
                                             .into_any_element(),
                                     );

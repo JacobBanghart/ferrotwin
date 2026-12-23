@@ -23,6 +23,7 @@
     - [ferrotwin-biometrics](docs/reference/ferrotwin-biometrics.md)
     - [ferrotwin-installer](docs/reference/ferrotwin-installer.md)
     - [ferrotwin-location](docs/reference/ferrotwin-location.md)
+    - [ferrotwin-maps](docs/reference/ferrotwin-maps.md)
     - [ferrotwin-microphone](docs/reference/ferrotwin-microphone.md)
     - [ferrotwin-notification-listener](docs/reference/ferrotwin-notification-listener.md)
     - [ferrotwin-push](docs/reference/ferrotwin-push.md)

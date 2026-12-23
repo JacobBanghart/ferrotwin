@@ -1,5 +1,24 @@
 # Maps: `ferrotwin-maps`
 
+> **Built**, as ferrotwin-maps ([reference](../../reference/ferrotwin-maps.md)). What differs from the
+> plan below:
+>
+> - **The adapter keeps no state.** `MapsPlatform` has one method, `changed(map)`; the views read
+>   `maps_state(map)` and `maps_frame(map, width, height)` from Rust, so there's one copy of it, and no
+>   order of calls to get wrong.
+> - **The camera's maths is Rust's**: metres become a share of the Mercator world, which is one line from
+>   Google's zoom (in dp, not pixels) and MapKit's `MKMapRect`. `fit_markers` is worked out there too, the
+>   same on both, across the date line as well.
+> - **`fit_markers` waits for pins** when there are none, and a map with no camera starts that way.
+> - **The dot** asks nothing of ferrotwin-location: Android's view checks the permission itself, and
+>   MapKit shows none without it.
+> - An empty `android-api-key` is an error, not a warning.
+> - **Without a key Android's map draws nothing**, pins included (Play services 23 to 25, on the emulator):
+>   the plan below hoped for pins. Nor does it move: a drag or a `show` starts, and Google's camera stays. A map
+>   made again opens where it should.
+>
+> Left: a look at Android's map with a real key, beside MapKit's.
+
 **Size:** L. **Depends on:** G4 (views a capability ships, built);
 ferrotwin-location (built) for the user's own dot (its permission). **Route parameters
 (`#[param]`, built):** tapping a place usually opens its screen, which needs a route with a parameter.
@@ -171,7 +190,7 @@ live in Rust too, keyed by name, replaced on the next `on_select` for that name.
 
 - [x] The owner's choice of SDK recorded in docs/decisions.md (K2).
 - [x] G4 built (#29), with CLI tests.
-- [ ] The CLI finds `TwinMap` in the capability, imports it in the
+- [x] The CLI finds `TwinMap` in the capability, imports it in the
       generated Kotlin, and apps without it are unchanged.
 - [ ] Markers, camera moves, fit, selection both ways, and the camera callback work on both.
 - [ ] The same `MapCamera` shows about the same area on both: the example's place 3 at
