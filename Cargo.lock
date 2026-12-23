@@ -878,6 +878,7 @@ dependencies = [
  "ferrotwin-haptics",
  "ferrotwin-http",
  "ferrotwin-location",
+ "ferrotwin-maps",
  "ferrotwin-notifications",
  "ferrotwin-photos",
  "ferrotwin-posthog",
@@ -1880,6 +1881,15 @@ name = "ferrotwin-macros"
 version = "0.6.0"
 dependencies = [
  "ferrotwin-dsl",
+]
+
+[[package]]
+name = "ferrotwin-maps"
+version = "0.6.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
 ]
 
 [[package]]

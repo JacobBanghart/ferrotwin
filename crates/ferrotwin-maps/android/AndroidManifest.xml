@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- No location permission: the user's dot shows with the one ferrotwin-location asks for. -->
+    <application>
+        <!-- ferrotwin.toml's [maps] android-api-key: the Maps SDK reads it from here. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${ferrotwinMapsKey}" />
+    </application>
+</manifest>

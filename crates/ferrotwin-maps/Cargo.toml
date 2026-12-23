@@ -1,0 +1,32 @@
+[package]
+name = "ferrotwin-maps"
+description = "A map in a screen, from Rust: MapKit on iOS and Google Maps on Android, with the app's places as pins"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+log = "0.4"
+# ferrotwin::task::on_main: a tapped pin and a moved map reach the app on the UI thread, outside any action.
+ferrotwin.workspace = true
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "maps"
+android-namespace = "dev.ferrotwin.maps"
+android-install = "dev.ferrotwin.maps.TwinMaps.install"
+# Google's map for Compose. 9.0.1 is the newest on the Kotlin and Compose the CLI pins (10 needs
+# Kotlin 2.5). It brings play-services-maps 20.0.0.
+android-dependencies = ["com.google.maps.android:maps-compose:9.0.1"]
+android-compose = true
+android-views = ["TwinMap"]
+# The Google Maps key, which the SDK reads from the manifest: the app's [maps] android-api-key.
+android-placeholders = { ferrotwinMapsKey = "android-api-key" }
+ios-install = "TwinMaps.install"
+ios-frameworks = ["MapKit"]
+ios-views = ["TwinMap"]
+
+[lints]
+workspace = true

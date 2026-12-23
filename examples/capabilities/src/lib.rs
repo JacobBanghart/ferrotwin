@@ -1,6 +1,6 @@
 //! The capabilities example: the phone's address book, photo library and camera, haptics,
 //! analytics, the share sheet, secure storage, location, the in-app browser, background work,
-//! push notifications, biometrics, signing in and a web view in the screen, from Rust, one button
+//! push notifications, biometrics, signing in, a map, and a web view in the screen, from Rust, one button
 //! each, with what each answered. It's here so that `scripts/verify` compiles every capability's
 //! adapters (one no example installs is compiled by nothing), and so flows/ can drive the real ones
 //! on a phone.
@@ -15,6 +15,7 @@ use ferrotwin_location::{LocationAccuracy, LocationError, LocationFix, LocationR
 use ferrotwin::navigation;
 use ferrotwin_notifications::{Channel, Importance};
 use ferrotwin_photos::{Photo, PickOptions, Source};
+use ferrotwin_maps::{MapCamera, MapMarker};
 use ferrotwin_push::{PushError, PushMessage, PushToken, PushWake};
 use ferrotwin_share::{ShareError, ShareItem, ShareOutcome, SharedFile};
 use ferrotwin_secure::SecureAccess;
@@ -350,6 +351,10 @@ ferrotwin::screen! {
             navigation::push(SignIn::ROUTE);
         }
 
+        fn open_places(&mut self) {
+            navigation::push(Places::ROUTE);
+        }
+
         fn open_lock(&mut self) {
             navigation::push(Lock::ROUTE);
         }
@@ -563,6 +568,7 @@ ferrotwin::screen! {
             Row(gap: 8) {
                 Button("Send an event", action: track, id: "caps-track")
                 Button("Sign in", action: open_sign_in, style: plain, id: "caps-sign-in")
+                Button("Map", action: open_places, style: plain, id: "caps-map")
             }
             Text(analytics, id: "caps-analytics")
             Row(gap: 8) {
@@ -925,4 +931,107 @@ fn answered(result: Result<AuthTokens, AuthError>) {
             s.refresh_token = tokens.refresh_token;
         }
     });
+}
+
+/// The map's name, and what's on it: an id, a title, a second line and where it is.
+pub const MAP: &str = "london";
+const PLACES: [(&str, &str, &str, f64, f64); 5] = [
+    ("museum", "British Museum", "Great Russell Street", 51.5194, -0.1270),
+    ("cathedral", "St Paul's Cathedral", "Ludgate Hill", 51.5138, -0.0984),
+    ("bridge", "Tower Bridge", "Since 1894", 51.5055, -0.0754),
+    ("clock", "Big Ben", "Elizabeth Tower", 51.5007, -0.1246),
+    ("palace", "Buckingham Palace", "The King's", 51.5014, -0.1419),
+];
+
+ferrotwin::screen! {
+    /// A map with five places: which one is selected, and where the user left the map.
+    pub struct Places {
+        selected: Option<String>,
+        /// How many times the user selected one, or none.
+        taps: u32,
+        moved: Option<MapCamera>,
+        me: bool,
+    }
+
+    impl Places {
+        fn on_enter(&mut self) {
+            ferrotwin_maps::on_select(MAP, |id| {
+                PlacesModel::shared().update(|s| {
+                    s.selected = id;
+                    s.taps += 1;
+                });
+            });
+            ferrotwin_maps::on_camera_moved(MAP, |camera| PlacesModel::shared().update(|s| s.moved = Some(camera)));
+            let marker = |(id, title, subtitle, latitude, longitude): (&str, &str, &str, f64, f64)| MapMarker {
+                id: id.into(),
+                latitude,
+                longitude,
+                title: title.into(),
+                subtitle: Some(subtitle.into()),
+            };
+            ferrotwin_maps::set_markers(MAP, PLACES.map(marker).to_vec());
+            self.fit();
+        }
+
+        fn fit(&mut self) {
+            ferrotwin_maps::fit_markers(MAP);
+        }
+
+        /// The same area on both platforms: 2 km across the map's shorter side.
+        fn go_to_the_cathedral(&mut self) {
+            ferrotwin_maps::show(MAP, MapCamera { latitude: PLACES[1].3, longitude: PLACES[1].4, across_m: 2_000.0 });
+        }
+
+        fn select_the_bridge(&mut self) {
+            self.select(Some("bridge"));
+        }
+
+        fn select_none(&mut self) {
+            self.select(None);
+        }
+
+        fn select(&mut self, id: Option<&str>) {
+            ferrotwin_maps::select(MAP, id);
+            self.selected = id.map(str::to_owned);
+        }
+
+        /// The user's dot, or not: only once the app may know where the phone is ("Where am I?" asks).
+        fn show_me(&mut self) {
+            self.me = !self.me;
+            ferrotwin_maps::show_user_location(MAP, self.me);
+        }
+
+        fn selected_line(&self) -> String {
+            format!("Selected: {} (tapped ×{})", self.selected.as_deref().unwrap_or("nothing"), self.taps)
+        }
+
+        fn moved_line(&self) -> String {
+            match self.moved {
+                Some(c) => format!("Moved to {:.2}, {:.2}, {:.1} km across", c.latitude, c.longitude, c.across_m / 1_000.0),
+                None => "Not moved yet".into(),
+            }
+        }
+
+        fn back(&mut self) {
+            navigation::back();
+        }
+    }
+
+    view(on_enter: on_enter) {
+        Column(gap: 12, padding: 16) {
+            Button("‹ Back", action: back, style: plain, id: "map-back")
+            Native("TwinMap", map: "london", height: 320, label: "Five places in London")
+            Text(selected_line, id: "map-selected")
+            Text(moved_line, id: "map-moved")
+            Row(gap: 8) {
+                Button("Fit", action: fit, id: "map-fit")
+                Button("St Paul's", action: go_to_the_cathedral, style: plain, id: "map-go")
+                Button("Me on it", action: show_me, style: plain, id: "map-me")
+            }
+            Row(gap: 8) {
+                Button("Select Tower Bridge", action: select_the_bridge, style: plain, id: "map-select")
+                Button("Select nothing", action: select_none, style: plain, id: "map-clear")
+            }
+        }
+    }
 }

@@ -18,6 +18,7 @@ struct TwinApp: App {
         TwinHaptics.install()
         TwinHttp.install()
         TwinLocation.install()
+        TwinMaps.install()
         TwinNotifications.install()
         TwinPhotos.install()
         TwinPostHog.install()
@@ -99,6 +100,8 @@ struct TwinRoute: View {
             LockScreen()
         case "SignIn":
             SignInScreen()
+        case "Places":
+            PlacesScreen()
         default:
             Text("No screen named \(key)")
         }

@@ -352,6 +352,25 @@ fn check_google_scheme(config: &Config) -> Result<(), String> {
     Ok(())
 }
 
+/// ferrotwin-maps' `[maps] android-api-key`: with an empty one Google's map is blank, and only the log
+/// says why.
+fn check_maps_key(config: &Config) -> Result<(), String> {
+    let Some(maps) = config.sections.get("maps") else { return Ok(()) };
+    if let Some(key) = maps.keys().find(|key| *key != "android-api-key") {
+        return Err(format!("[maps] has no `{key}`: `android-api-key` is all there is in it"));
+    }
+    // Android's manifest makes a number or a boolean of what looks like one, and the map ends the app for it.
+    let word = |key: &str| {
+        key.starts_with(|c: char| c.is_ascii_alphabetic()) && key.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) && !["true", "false"].contains(&key)
+    };
+    match maps.get("android-api-key") {
+        Some(value) if !value.as_str().is_some_and(word) => Err(format!(
+            "[maps] android-api-key = {value}: a Google Maps key, from the Google Cloud console (Keys & Credentials). Until you have one, any word: the app builds and runs, and Google's map is blank"
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// ferrotwin-push's settings for Firebase on iOS (`ios-fcm`): Firebase's SDK ends the app for ones that
 /// can't be right, when it registers.
 fn check_firebase_on_ios(config: &Config) -> Result<(), String> {
@@ -671,6 +690,7 @@ impl Project {
         check_redirect_scheme(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
         check_google_scheme(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
         check_firebase_on_ios(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
+        check_maps_key(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
         if config.app.start_in_background && config.app.start.is_none() {
             return Err(format!("{}: start-in-background = true, but there's no start to run", config_path.display()));
         }
@@ -1503,6 +1523,23 @@ mod tests {
         }
         assert!(check("[auth-google]\nios-url-scheme = \"com.googleusercontent.apps.9-link\"\n").unwrap_err().contains("in `links` too"));
         assert!(check("[auth-google]\nios_url_scheme = \"com.googleusercontent.apps.1\"\n").unwrap_err().contains("[auth-google] has no `ios_url_scheme`"));
+    }
+
+    #[test]
+    fn a_maps_key_is_there() {
+        let check = |maps: &str| {
+            let app = "[app]\nid = \"com.example.app\"\nname = \"App\"\nversion = \"1.0\"\nbuild = 1\nroot = \"Home\"\n";
+            check_maps_key(&toml::from_str(&format!("{app}{maps}")).unwrap())
+        };
+        // Left out is said by the Android build, which needs it (`Project::setting`).
+        for good in ["", "[maps]\n", "[maps]\nandroid-api-key = \"AIzaSyA-b_0\"\n"] {
+            assert_eq!(check(good), Ok(()), "{good}");
+        }
+        for bad in ["\"\"", "\" \"", "\"AIza Sy\"", "7", "\"123\"", "\"true\"", "\"@string/key\""] {
+            let error = check(&format!("[maps]\nandroid-api-key = {bad}\n")).unwrap_err();
+            assert!(error.contains(&format!("android-api-key = {bad}: a Google Maps key")), "{bad}: {error}");
+        }
+        assert!(check("[maps]\napi-key = \"AIza\"\n").unwrap_err().contains("[maps] has no `api-key`"));
     }
 
     #[test]

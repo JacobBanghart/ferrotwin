@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use capabilities::{CapabilitiesModel, LockModel, Push, PushModel, SignInModel};
+use capabilities::{CapabilitiesModel, LockModel, PlacesModel, Push, PushModel, SignInModel};
 use ferrotwin_auth::{AuthError, AuthPlatform};
 use ferrotwin_auth_apple::{AppleCredential, AppleError, ApplePlatform, AppleState};
 use ferrotwin_auth_google::{GoogleFailure, GooglePlatform, GoogleRequest};
@@ -738,4 +738,33 @@ fn a_sign_in_gets_tokens_and_refreshes_them_and_google_and_apple_say_who() {
     ferrotwin_auth_apple::apple_state_is(asked(3).0, AppleState::Authorized);
     answered(12);
     assert_eq!(screen.status(), "With Apple: still signed in");
+}
+
+/// The map keeps what the screen gives it with no view at all; a tap is what the adapter says it is.
+#[test]
+fn the_map_has_its_places_and_hears_a_tap() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    phone();
+    let screen = PlacesModel::shared();
+    screen.on_enter();
+    let map = || ferrotwin_maps::maps_state(capabilities::MAP.into());
+    assert_eq!(map().markers.len(), 5);
+    let fitted = ferrotwin_maps::maps_frame(capabilities::MAP.into(), 360.0, 320.0).unwrap();
+    assert!((fitted.latitude - 51.51).abs() < 0.01, "{fitted:?}");
+
+    ferrotwin_maps::maps_selected(capabilities::MAP.into(), Some("clock".into()));
+    ferrotwin::task::settle();
+    assert_eq!(screen.selected_line(), "Selected: clock (tapped ×1)");
+    screen.select_the_bridge();
+    assert_eq!(map().selected.as_deref(), Some("bridge"));
+    assert_eq!(screen.selected_line(), "Selected: bridge (tapped ×1)", "the app's own isn't a tap");
+
+    screen.go_to_the_cathedral();
+    let there = ferrotwin_maps::maps_frame(capabilities::MAP.into(), 360.0, 320.0).unwrap();
+    assert_eq!(there.latitude, 51.5138);
+    ferrotwin_maps::maps_camera_moved(capabilities::MAP.into(), ferrotwin_maps::MapsFrame { longitude: -0.2, ..there }, map().move_id);
+    ferrotwin::task::settle();
+    assert_eq!(screen.moved_line(), "Moved to 51.51, -0.20, 2.0 km across");
+    screen.show_me();
+    assert!(map().user_location);
 }

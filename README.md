@@ -87,6 +87,7 @@ maestro test flows/
   | `ferrotwin-auth-google` | sign in with Google: Android's account sheet, Google's page on iOS |
   | `ferrotwin-auth-apple` | sign in with Apple: iOS's sheet and Apple's button (nothing on Android) |
   | `ferrotwin-location` | where the phone is: one fix, or fixes while the app is in front |
+  | `ferrotwin-maps` | a map in a screen with the app's places as pins: MapKit on iOS, Google Maps on Android |
   | `ferrotwin-web` | web pages without leaving the app: the system's in-app browser, and a web view in a screen with a bridge to Rust |
   | `ferrotwin-background` | Rust work while the app isn't open (sync, cleanup), when the system allows |
   | `ferrotwin-push` | push notifications from the app's server, and data for Rust: APNs on iOS (or Firebase), Firebase on Android, with no Kotlin or Swift in the app |

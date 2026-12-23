@@ -141,8 +141,6 @@ That app, a production app ported from Kotlin Multiplatform, proved them; it has
 repository since 2026-11-07 (M3), and what's below about it is about that app. The decisions above are
 built, except:
 
-- **K2:** maps (docs/contributing/README.md). Push (K1, APNs and FCM), biometrics (K3), and sign-in
-  with OIDC, Google (K4, both ways) and Apple (K5) are built.
 - **D9 differs:** elements take the attributes in the table for what they have, not all of them.
   Button and Toggle are native, so they take size, margin and opacity; Spacer takes `size` and `id`;
   `frame:` is on eight elements. `docs/reference/elements.md` lists each.
