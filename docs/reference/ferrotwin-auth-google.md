@@ -2,7 +2,8 @@
 
 Sign in with Google. Android: the person picks an account in the system's own sheet (Credential
 Manager), without leaving the app. iOS: they sign in on Google's page, in the system's sign-in
-browser, by way of [ferrotwin-auth](ferrotwin-auth.md); the app has no Google SDK. Either way the app
+browser, by way of [ferrotwin-auth](ferrotwin-auth.md); the app has no Google SDK unless it
+[asks for it](#googles-sdk-on-ios). Either way the app
 gets an ID token for its server to verify. The app has no Kotlin or Swift for it.
 
 A crate of its own, so that an app without it has none of Google's libraries.
@@ -46,6 +47,8 @@ An Android app is signed with several keys, and each needs a client of its own:
 - **Play App Signing's key**, which Google Play signs with: the SHA-1 is in the Play Console, under
   App integrity. Leaving it out is the usual reason that signing in works everywhere but in the app
   from the store.
+
+For [Google's SDK on iOS](#googles-sdk-on-ios) there's one thing more.
 
 No client ID is a secret. The web client has a secret as well: it stays on the server, and an ID
 token doesn't need it.
@@ -96,9 +99,44 @@ audience differs by platform**, so give the library both:
 |---|---|
 | Android | the web client, `server_client_id` |
 | iOS | the iOS client, `ios_client_id` |
+| iOS, with Google's SDK | the web client, `server_client_id` |
 
 With a `nonce` in the request, compare the token's with the one the server gave out, and take each
 once. Then the `sub` is who it is. The server takes nothing else from the app about the account.
+
+## Google's SDK on iOS
+
+The `ios-sdk` feature has iOS sign in with Google's own SDK (GoogleSignIn 10.1.0) rather than
+by way of ferrotwin-auth. That crate and its `redirect-scheme` stay as they are above:
+
+```toml
+# Cargo.toml
+ferrotwin-auth-google = { version = "=0.6.0", features = ["ios-sdk"] }
+```
+
+```toml
+# ferrotwin.toml: the iOS client's "iOS URL scheme", in the console: its ID backwards.
+[auth-google]
+ios-url-scheme = "com.googleusercontent.apps.123-ios"
+```
+
+The API is the same, and so is Android. `server_client_id` has to be the web client's now, in an app for
+iOS alone too. What changes on iOS:
+
+- The person sees Google's page in the same sign-in browser. Whether it asks which account, when the
+  browser knows one, is up to Google: its SDK has no way to say so.
+- The token's audience is the web client, as on Android, so the server has one to know.
+- The app has Google's SDK and the packages it brings, with their privacy manifests. It's Google
+  that keeps up with its own servers then, not ferrotwin.
+- Changing `ios_client_id` means changing `ios-url-scheme` too: when they differ the answer is `Failed`,
+  and says which it should be.
+- A browser that fails is `Cancelled`, as when the person closes it: the SDK doesn't tell them apart. In
+  Guided Access it answers `Unavailable`.
+- A managed account whose organization wants Google's Device Policy app on the phone isn't signed in on the
+  way back from there: the person taps again.
+
+Without a reason for it, leave it off. With it on, the crate has the SDK forget the sign-in as soon as it
+ends: Google's own tokens stay out of the keychain.
 
 ## How it ends
 
@@ -109,10 +147,10 @@ once. Then the `sub` is who it is. The server takes nothing else from the app ab
 | `Cancelled` | the person closed the sheet or the page | stay signed out; let them tap again |
 | `Busy` | a sign-in is under way | nothing |
 | `NoAccount` | Android: no Google account on the phone, and Google Play services too old to offer adding one (newer ones do, and closing that is `Cancelled`) | offer another way in |
-| `Unavailable` | no Google Play services on Android, or too old; or the app isn't in front | offer another way in |
+| `Unavailable` | no Google Play services on Android, or too old; or the app isn't in front; or, with `ios-sdk`, Guided Access | offer another way in |
 | `Network { message }` | Google couldn't be reached, or Android stopped it halfway | try again |
-| `Provider`, `StateMismatch` | iOS: as in ferrotwin-auth | let them tap again |
-| `Failed { message }` | a client ID that isn't one, an empty nonce, an answer that isn't one, or what Android had no better word for | log it; let them tap again |
+| `Provider`, `StateMismatch` | iOS: as in ferrotwin-auth. Not with `ios-sdk`, where they're `Failed`, or `Cancelled` when Google refused | let them tap again |
+| `Failed { message }` | a client ID that isn't one, an empty nonce, an answer that isn't one, an `ios_client_id` that isn't `ios-url-scheme`'s, or what Android or Google's SDK had no better word for | log it; let them tap again |
 
 On Android the system says little about why. With an Android client missing in the console, or a phone
 that's offline, Google's sheet may answer as if there were no account or the person had closed it. The
@@ -122,7 +160,8 @@ log has its own words, under `ferrotwin`.
 
 - **Android's sheet is the phone's**, with the accounts that are on it. **iOS's page is the
   browser's**: accounts signed in there are listed, and iOS asks first whether the app may "use
-  google.com to sign in". Both ask which account every time, after `sign_out` or not.
+  google.com to sign in". Both ask which account every time, after `sign_out` or not
+  (with `ios-sdk` that's up to Google).
 - **Without Google Play services** (some phones sold in China, some emulator images) Android's answer
   is `Unavailable`. There's no page to fall back to: a redirect to an app's own scheme is off for Google's
   Android clients unless it's turned on in the console, and Google advises against it.
@@ -171,4 +210,5 @@ ferrotwin_auth_google::google_signed_in(id, "e30.eyJzdWIiOiI0MiIsIm5hbWUiOiJBZGE
 ```
 
 examples/capabilities has both, and a Sign in with Google button with made-up client IDs: put your own
-in its src/lib.rs, with its app id and your debug key in the console, to see it work.
+in its src/lib.rs, and the iOS one backwards in its ferrotwin.toml (it has `ios-sdk` on), with its app id
+and your debug key in the console, to see it work.

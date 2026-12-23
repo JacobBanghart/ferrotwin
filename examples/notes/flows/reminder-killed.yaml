@@ -24,6 +24,8 @@ appId: dev.ferrotwin.notes
           clearState: true
           permissions:
             all: unset
+# Before the tap: Maestro waits for the screen to settle after one, and the 10 s are running by then.
+- evalScript: ${output.asked = Date.now()}
 - tapOn: "Remind in 10 s"
 # iOS asks now (clearState resets the answer; optional, as a retry after Maestro's driver died
 # once had no prompt).
@@ -58,6 +60,20 @@ appId: dev.ferrotwin.notes
     commands:
       - pressKey: Home
       - killApp
+      # On a slow simulator it has posted before that, over Notes, and gone: again, with nothing to
+      # allow this time. By the clock, not by a look at the screen, which the banner may not outlast.
+      - repeat:
+          times: 3
+          while:
+            true: ${Date.now() - output.asked > 9500}
+          commands:
+            - launchApp:
+                permissions:
+                  all: unset
+            - evalScript: ${output.asked = Date.now()}
+            - tapOn: "Remind in 10 s"
+            - pressKey: Home
+            - killApp
       # The banner, by its place: at once, without another look at the screen (it shows for
       # seconds), and once (a second tap would land in Notes). iOS 26.5's Notification Center
       # doesn't open the app for Maestro's tap.

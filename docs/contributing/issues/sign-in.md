@@ -1,6 +1,6 @@
 # Capability: sign-in with OIDC, Google and Apple (ferrotwin-auth)
 
-**OIDC (#20) and Apple (#69) are built**, and Google but for the GoogleSignIn SDK on iOS (#68).
+**All of it is built**: OIDC (#20), Google (#68) and Apple (#69).
 
 **Labels:** `capability`, `size: L`, `needs decision`  
 **Size:** L (OIDC core M, Google M, Apple S)  

@@ -1,6 +1,7 @@
 //! Sign in with Google. On Android the person picks an account in the system's own sheet
 //! (Credential Manager), without leaving the app. On iOS they sign in on Google's page in the
-//! system's sign-in browser, by way of ferrotwin-auth. Either way the app gets an ID token, which its
+//! system's sign-in browser, by way of ferrotwin-auth, or with the `ios-sdk` feature by way of Google's
+//! own SDK. Either way the app gets an ID token, which its
 //! server verifies.
 //!
 //! ```ignore
@@ -33,9 +34,9 @@ uniffi::setup_scaffolding!();
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
 pub struct GoogleRequest {
     /// The client of type "Web application", though the app is none: it stands for the app's
-    /// server, and Android's ID tokens are for it (`aud`).
+    /// server, and the ID tokens are for it (`aud`): Android's, and iOS's with the `ios-sdk` feature.
     pub server_client_id: String,
-    /// The client of type "iOS", with the app's bundle ID. iOS's ID tokens are for this one.
+    /// The client of type "iOS", with the app's bundle ID. Without `ios-sdk`, iOS's ID tokens are for this one.
     pub ios_client_id: String,
     /// Comes back in the ID token (`nonce`) as it is here, for the server to know it asked for this
     /// one.
@@ -75,7 +76,7 @@ impl fmt::Debug for GoogleCredential {
     }
 }
 
-/// Why Android's sheet gave no account: [`AuthError`], as far as it can tell.
+/// Why Android's sheet, or iOS's SDK, gave no account: [`AuthError`], as far as it can tell.
 #[derive(uniffi::Enum, Clone, Debug, PartialEq, Eq)]
 pub enum GoogleFailure {
     Cancelled,
@@ -86,12 +87,12 @@ pub enum GoogleFailure {
     Failed { message: String },
 }
 
-/// The native side, on Android alone: ferrotwin-auth-google's Kotlin implements it, and installs it at
-/// startup.
+/// The native side: ferrotwin-auth-google's Kotlin implements it on Android, and its Swift on iOS with
+/// the `ios-sdk` feature. Each installs it at startup.
 #[uniffi::export(with_foreign)]
 pub trait GooglePlatform: Send + Sync {
     /// Shows the system's sheet of Google accounts, for `request` (its `server_client_id` is
-    /// checked). Answers through [`google_signed_in`] or
+    /// checked), or on iOS the SDK's page (its `ios_client_id` is too). Answers through [`google_signed_in`] or
     /// [`google_failed`] with `id`, exactly once.
     fn sign_in(&self, id: u64, request: GoogleRequest);
     /// Forgets which account signed in to this app.
@@ -118,12 +119,13 @@ pub fn install_google_platform(platform: Arc<dyn GooglePlatform>) {
 /// the app meanwhile, the sign-in is over and nothing answers; the person taps again.
 pub fn sign_in(request: &GoogleRequest, answer: impl FnOnce(Result<GoogleCredential, AuthError>) + Send + 'static) {
     // Host tests take Android's way: one call to fake, and no server.
-    if cfg!(target_os = "ios") { on_the_page(request, answer) } else { in_the_sheet(request, Box::new(answer)) }
+    let ios = cfg!(target_os = "ios");
+    if ios && !cfg!(feature = "ios-sdk") { on_the_page(request, answer) } else { natively(request, ios, Box::new(answer)) }
 }
 
 /// For when the person signs out of the app. On Android the system forgets which account it was;
-/// on iOS there's nothing to forget. The next [`sign_in`] asks which account on both either way, and
-/// the app's own session is the app's to end.
+/// on iOS there's nothing to forget. The next [`sign_in`] asks which account either way (with the
+/// `ios-sdk` feature that's up to Google's page), and the app's own session is the app's to end.
 pub fn sign_out() {
     if let Some(platform) = platform() {
         platform.sign_out();
@@ -134,13 +136,17 @@ fn platform() -> Option<Arc<dyn GooglePlatform>> {
     PLATFORM.read().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
-/// Android's way: Google advises against a redirect to an app's own scheme there.
-fn in_the_sheet(request: &GoogleRequest, answer: Answer) {
+/// Android's way (Google advises against a redirect to an app's own scheme there), and iOS's with the
+/// SDK.
+fn natively(request: &GoogleRequest, ios: bool, answer: Answer) {
     let refuse = |error: AuthError, answer: Answer| {
         log::warn!("ferrotwin-auth-google: {error}");
         ferrotwin::task::on_main(move || answer(Err(error)));
     };
-    if let Err(message) = client("server_client_id", &request.server_client_id).and_then(|_| nonce(request)) {
+    if let Err(message) = client("server_client_id", &request.server_client_id)
+        .and_then(|_| if ios { client("ios_client_id", &request.ios_client_id) } else { Ok("") })
+        .and_then(|_| nonce(request))
+    {
         return refuse(AuthError::Failed { message }, answer);
     }
     let Some(platform) = platform() else {
@@ -473,6 +479,23 @@ mod tests {
         asking(page, &GoogleRequest::new("", &request().ios_client_id));
         assert_eq!((phone.sheets.lock().unwrap().len(), phone.pages.lock().unwrap().len()), (1, 1));
         ferrotwin_auth::auth_browse_failed(phone.pages.lock().unwrap()[0].0, AuthError::Cancelled);
+    }
+
+    /// iOS with the SDK: the same sheet, for both clients.
+    #[test]
+    fn the_sdk_needs_both_clients() {
+        let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+        let phone = phone();
+        let sdk: fn(&GoogleRequest, Answer) = |request, answer| natively(request, true, answer);
+        assert!(is_failed(one(&asking(sdk, &GoogleRequest::new("", &request().ios_client_id))), "server_client_id"));
+        assert!(is_failed(one(&asking(sdk, &GoogleRequest::new(&request().server_client_id, ""))), "ios_client_id"));
+        assert!(phone.sheets.lock().unwrap().is_empty());
+        let got = asking(sdk, &request());
+        let (id, asked) = phone.sheets.lock().unwrap()[0].clone();
+        assert_eq!(asked, request());
+        google_signed_in(id, token(ADA));
+        assert_eq!(one(&got), Ok(ada()));
+        assert!(phone.pages.lock().unwrap().is_empty());
     }
 
     #[test]

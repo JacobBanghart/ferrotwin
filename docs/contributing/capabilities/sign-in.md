@@ -6,11 +6,14 @@ the answers are `auth_browsed(id, url)` and `auth_browse_failed(id, error)`, onl
 platform trait cross UniFFI, and what's for Google and Apple (their requests, credentials and
 `NoAccount`) comes with them, in #68 and #69.
 
-**Google is built** but for the GoogleSignIn SDK on iOS, as a crate of its own, ferrotwin-auth-google
-(#68); docs/reference/ferrotwin-auth-google.md is what it does. A crate, not a part of ferrotwin-auth:
-an app with only its own server then has none of Google's libraries (Kotlin has no `#if` to leave
-them out by). The ID token's audience on iOS is the iOS client: Google documents no `audience`
-parameter, though its SDK sends one.
+**Google is built** as a crate of its own, ferrotwin-auth-google (#68);
+docs/reference/ferrotwin-auth-google.md is what it does. A crate, not a part of ferrotwin-auth: an app
+with only its own server then has none of Google's libraries (Kotlin has no `#if` to leave them out
+by). Without the SDK, the ID token's audience on iOS is the iOS client: Google documents no `audience`
+parameter, though its SDK sends one. The SDK is the crate's `ios-sdk` feature: its client is set when it
+runs, so `GIDClientID` isn't needed, only the URL type, and AppAuth's session catches the redirect without
+the app's `onOpenURL`. What does come back that way, and nothing takes yet, is the return from Google's
+Device Policy app, which an organization may ask of a managed account (`handle(url)` in the SDK).
 
 **Apple is built**, as a crate of its own too, ferrotwin-auth-apple (#69), whose entitlement comes only to
 the apps that have it; docs/reference/ferrotwin-auth-apple.md is what it does. It has its own `AppleError`
@@ -206,9 +209,8 @@ Tokens are the app's to keep: the reference page shows `ferrotwin_secure::set_st
   reversed client id), PKCE, then the token request without a secret (an iOS client is public). The
   id token's audience is the iOS client. Pass `server_client_id` as `audience`, or have the
   server accept both audiences; check Google's current guidance when you build it. The
-  GoogleSignIn-iOS SDK comes later as an opt-in (#68). It needs `GIDClientID` in Info.plist (G1), a URL type,
-  and `handle(url)` in the app's `onOpenURL`. That's more plumbing for the same token, so
-  it isn't the default.
+  GoogleSignIn-iOS SDK is an opt-in (#68, above): more in the app for the same token, so it isn't the
+  default.
 - The Google Cloud console needs an Android OAuth client per signing key: debug, upload and **Play
   App Signing's** SHA-1. The last is the usual reason it works locally and not from Play. The
   reference page says so.
@@ -260,7 +262,7 @@ Tokens are the app's to keep: the reference page shows `ferrotwin_secure::set_st
 | | iOS | Android | API |
 |---|---|---|---|
 | Apple | native sheet | none | `Err(Unavailable)` on Android; server-mediated OIDC documented |
-| Google | OIDC in ASWebAuthenticationSession | Credential Manager sheet | one `GoogleCredential`; the id token's audience may differ (above) |
+| Google | OIDC in ASWebAuthenticationSession, or GoogleSignIn (`ios-sdk`) | Credential Manager sheet | one `GoogleCredential`; the id token's audience may differ (above) |
 | Auth browser | ASWebAuthenticationSession | Auth Tab, else Custom Tab | one `sign_in` |
 | Name/email from Apple | first sign-in only | — | documented on `AppleCredential` |
 
@@ -306,6 +308,6 @@ Tokens are the app's to keep: the reference page shows `ferrotwin_secure::set_st
 
 ## Decided (docs/decisions.md)
 
-- Google on iOS goes through OIDC. The GoogleSignIn SDK follows as an opt-in (K4, #68).
+- Google on iOS goes through OIDC. The GoogleSignIn SDK is an opt-in (K4, #68).
 - OIDC ships first (#20): it's the core and needs no account to test. Google (#68) and Apple (#69)
   follow (K5).

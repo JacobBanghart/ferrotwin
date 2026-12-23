@@ -331,6 +331,27 @@ fn check_redirect_scheme(config: &Config) -> Result<(), String> {
     Ok(())
 }
 
+/// ferrotwin-auth-google's `[auth-google] ios-url-scheme`: the iOS client's ID backwards. Google's SDK
+/// takes no other, and would say so only when somebody signs in.
+fn check_google_scheme(config: &Config) -> Result<(), String> {
+    let Some(google) = config.sections.get("auth-google") else { return Ok(()) };
+    if let Some(key) = google.keys().find(|key| *key != "ios-url-scheme") {
+        return Err(format!("[auth-google] has no `{key}`: `ios-url-scheme` is all there is in it"));
+    }
+    let Some(value) = google.get("ios-url-scheme") else { return Ok(()) };
+    let scheme = value.as_str().unwrap_or_default();
+    let own = scheme.strip_prefix("com.googleusercontent.apps.").unwrap_or_default();
+    if own.is_empty() || !own.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
+        return Err(format!(
+            "[auth-google] ios-url-scheme = {value}: the iOS client's \"iOS URL scheme\" in the Google Cloud console, its ID backwards and without a colon, like \"com.googleusercontent.apps.123-abc\""
+        ));
+    }
+    if config.app.links.iter().any(|link| link.eq_ignore_ascii_case(scheme)) {
+        return Err(format!("[auth-google] ios-url-scheme = \"{scheme}\" is in `links` too: it's for the sign-in alone; remove it from `links`"));
+    }
+    Ok(())
+}
+
 /// ferrotwin's runtime and adapters run on API 24 and up.
 fn check_min_sdk(min_sdk: u32) -> Result<(), String> {
     let lowest = crate::android::LOWEST_MIN_SDK;
@@ -456,6 +477,9 @@ pub struct IosFeature {
     /// Info.plist key → key in the capability's ferrotwin.toml section, as `ios-info`.
     #[serde(default)]
     pub info: BTreeMap<String, String>,
+    /// Swift packages, as `ios-packages`.
+    #[serde(default)]
+    pub packages: Vec<SwiftPackage>,
 }
 
 #[derive(Deserialize, Default)]
@@ -493,8 +517,9 @@ pub struct SwiftPackage {
 /// A capability's `[package.metadata.ferrotwin]`, read and checked; errors name its Cargo.toml.
 fn capability_meta(manifest: &str, value: &serde_json::Value) -> Result<CapabilityMeta, String> {
     let meta: CapabilityMeta = serde_json::from_value(value.clone()).map_err(|e| format!("{manifest}: [package.metadata.ferrotwin]: {e}"))?;
-    for swift in &meta.ios_packages {
-        swift.version().map_err(|e| format!("{manifest}: [package.metadata.ferrotwin] {e}"))?;
+    let featured = meta.ios_features.iter().flat_map(|(name, f)| f.packages.iter().map(move |p| (format!("ios-features.{name}.packages"), p)));
+    for (key, swift) in meta.ios_packages.iter().map(|p| ("ios-packages".to_string(), p)).chain(featured) {
+        swift.version().map_err(|e| format!("{manifest}: [package.metadata.ferrotwin] {key} {e}"))?;
     }
     for (key, view) in meta.android_views.iter().map(|v| ("android-views", v)).chain(meta.ios_views.iter().map(|v| ("ios-views", v))) {
         if syn::parse_str::<syn::Ident>(view).is_err() {
@@ -523,8 +548,8 @@ impl SwiftPackage {
         match (&self.exact, &self.from) {
             (Some(exact), None) => Ok(SwiftVersion::Exact(exact)),
             (None, Some(from)) => Ok(SwiftVersion::From(from)),
-            (Some(_), Some(_)) => Err(format!("ios-packages {}: `exact` and `from`; give one", self.name)),
-            (None, None) => Err(format!("ios-packages {}: no version; give `exact = \"…\"` (or `from`)", self.name)),
+            (Some(_), Some(_)) => Err(format!("{}: `exact` and `from`; give one", self.name)),
+            (None, None) => Err(format!("{}: no version; give `exact = \"…\"` (or `from`)", self.name)),
         }
     }
 }
@@ -571,8 +596,17 @@ impl Capability {
 
     /// Info.plist keys it asks for, and the ferrotwin.toml key of each: its own, then its features'.
     pub fn ios_info(&self) -> impl Iterator<Item = (&String, &String)> {
-        let features = self.meta.ios_features.iter().filter(|(feature, _)| self.features.contains(*feature)).flat_map(|(_, f)| &f.info);
-        self.meta.ios_info.iter().chain(features)
+        self.meta.ios_info.iter().chain(self.ios_features().flat_map(|f| &f.info))
+    }
+
+    /// Its Swift packages in this app: its own, then its features'.
+    pub fn ios_packages(&self) -> impl Iterator<Item = &SwiftPackage> {
+        self.meta.ios_packages.iter().chain(self.ios_features().flat_map(|f| &f.packages))
+    }
+
+    /// What its features the app turns on bring to iOS.
+    fn ios_features(&self) -> impl Iterator<Item = &IosFeature> {
+        self.meta.ios_features.iter().filter(|(feature, _)| self.features.contains(*feature)).map(|(_, wanted)| wanted)
     }
 
     /// The Swift compilation conditions of its `ios-features` the app turns on, one each
@@ -606,6 +640,7 @@ impl Project {
         check_min_sdk(config.app.min_sdk).map_err(|e| format!("{}: {e}", config_path.display()))?;
         check_icon_background(&config.app).map_err(|e| format!("{}: {e}", config_path.display()))?;
         check_redirect_scheme(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
+        check_google_scheme(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
         if config.app.start_in_background && config.app.start.is_none() {
             return Err(format!("{}: start-in-background = true, but there's no start to run", config_path.display()));
         }
@@ -1266,8 +1301,7 @@ mod tests {
         for entry in std::fs::read_dir(&crates).unwrap() {
             let dir = entry.unwrap().path();
             let Ok(lib) = std::fs::read_to_string(dir.join("src/lib.rs")) else { continue };
-            // ferrotwin-auth-google's iOS side is Rust, over ferrotwin-auth.
-            let only = dir.join("android").is_dir() && !dir.join("ios").is_dir() && !dir.ends_with("ferrotwin-auth-google");
+            let only = dir.join("android").is_dir() && !dir.join("ios").is_dir();
             let lines: Vec<&str> = lib.lines().map(str::trim).collect();
             let refuses = lines.windows(2).any(|w| w[0] == "#[cfg(target_os = \"ios\")]" && w[1].starts_with("compile_error!("));
             assert_eq!(only, refuses, "{}: android only {only}, refuses iOS {refuses}", dir.display());
@@ -1336,6 +1370,24 @@ mod tests {
         assert_eq!(capability.swift_conditions(), ["FERROTWIN_WEB_VIEW_ADDRESS_BOOK", "FERROTWIN_WEB_VIEW_X2"]);
     }
 
+    /// A Swift package a feature brings is in the app only with the feature, after the capability's
+    /// own.
+    #[test]
+    fn a_feature_brings_its_swift_packages() {
+        let package = |name: &str| serde_json::json!({ "name": name, "url": "https://example.com/sdk", "exact": "1.0.0" });
+        let meta: CapabilityMeta = serde_json::from_value(serde_json::json!({
+            "name": "x",
+            "ios-packages": [package("Always")],
+            "ios-features": { "sdk": { "packages": [package("Only")] } },
+        }))
+        .unwrap();
+        let mut capability = Capability { package: "x".into(), crate_name: "x".into(), dir: PathBuf::new(), meta, features: HashSet::new() };
+        let names = |c: &Capability| c.ios_packages().map(|p| p.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&capability), ["Always"]);
+        capability.features.insert("sdk".into());
+        assert_eq!(names(&capability), ["Always", "Only"]);
+    }
+
     /// A Swift package is pinned one way: `exact` or `from`, never both or neither.
     #[test]
     fn a_swift_package_has_one_version() {
@@ -1365,6 +1417,9 @@ mod tests {
             let error = meta(packages).err().expect("refused");
             assert!(error.starts_with("/x/sdk/Cargo.toml: [package.metadata.ferrotwin] ios-packages Sdk:"), "{error}");
         }
+        // A feature's too, on or not.
+        let feature = serde_json::json!({ "name": "sdk", "ios-features": { "f": { "packages": [{ "name": "Sdk", "url": "https://example.com/sdk" }] } } });
+        assert!(capability_meta("/x/sdk/Cargo.toml", &feature).err().expect("refused").contains("ios-features.f.packages Sdk: no version"));
     }
 
     #[test]
@@ -1402,6 +1457,22 @@ mod tests {
         }
         assert!(check("[auth]\nredirect-scheme = \"com.example.links\"\n").unwrap_err().contains("in `links` too"));
         assert!(check("[auth]\nredirect_scheme = \"com.example.app\"\n").unwrap_err().contains("[auth] has no `redirect_scheme`"));
+    }
+
+    #[test]
+    fn googles_scheme_is_its_client_backwards() {
+        let check = |google: &str| {
+            let app = "[app]\nid = \"com.example.app\"\nname = \"App\"\nversion = \"1.0\"\nbuild = 1\nroot = \"Home\"\nlinks = [\"com.googleusercontent.apps.9-link\"]\n";
+            check_google_scheme(&toml::from_str(&format!("{app}{google}")).unwrap())
+        };
+        assert_eq!(check(""), Ok(()));
+        assert_eq!(check("[auth-google]\nios-url-scheme = \"com.googleusercontent.apps.123-abc\"\n"), Ok(()));
+        for bad in ["\"\"", "\"123-abc.apps.googleusercontent.com\"", "\"com.googleusercontent.apps.\"", "\"com.googleusercontent.apps.123-abc:/oauth2callback\"", "\"com.example.app\"", "7"] {
+            let error = check(&format!("[auth-google]\nios-url-scheme = {bad}\n")).unwrap_err();
+            assert!(error.contains("its ID backwards") && error.contains(bad), "{bad}: {error}");
+        }
+        assert!(check("[auth-google]\nios-url-scheme = \"com.googleusercontent.apps.9-link\"\n").unwrap_err().contains("in `links` too"));
+        assert!(check("[auth-google]\nios_url_scheme = \"com.googleusercontent.apps.1\"\n").unwrap_err().contains("[auth-google] has no `ios_url_scheme`"));
     }
 
     #[test]

@@ -173,12 +173,7 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
         format!("        CODE_SIGN_ENTITLEMENTS: {product}.entitlements\n")
     };
     // Swift packages the capabilities use, each linked to the app.
-    let mut packages: Vec<&crate::project::SwiftPackage> = Vec::new();
-    for package in project.capabilities.iter().flat_map(|c| &c.meta.ios_packages) {
-        if !packages.iter().any(|p| p.name == package.name) {
-            packages.push(package);
-        }
-    }
+    let packages = swift_packages(&project.capabilities)?;
     let (packages_section, dependencies) = if packages.is_empty() {
         (String::new(), String::new())
     } else {
@@ -517,6 +512,29 @@ fn privacy_manifest(project: &Project, shape: &Shape) -> String {
         if shape.tracking { "<true/>" } else { "<false/>" },
         shape.collected.as_deref().unwrap_or("<array/>"),
     )
+}
+
+/// The Swift packages of the app's capabilities, each once. Two that want one package differently
+/// can't both have it.
+fn swift_packages(capabilities: &[crate::project::Capability]) -> Result<Vec<&crate::project::SwiftPackage>, String> {
+    let mut packages: Vec<(&str, &crate::project::SwiftPackage)> = Vec::new();
+    for (capability, package) in capabilities.iter().flat_map(|c| c.ios_packages().map(move |p| (c.package.as_str(), p))) {
+        match packages.iter().find(|(_, p)| p.name == package.name) {
+            None => packages.push((capability, package)),
+            Some((_, same)) if *same == package => {}
+            Some((first, other)) => {
+                return Err(format!(
+                    "{first} and {capability} both bring the Swift package {}, and not the same one: {} {}, and {} {}",
+                    package.name,
+                    other.url,
+                    other.version()?,
+                    package.url,
+                    package.version()?
+                ))
+            }
+        }
+    }
+    Ok(packages.into_iter().map(|(_, p)| p).collect())
 }
 
 /// A Swift package in project.yml: `exactVersion` pins it, `from` lets SwiftPM take a later one
@@ -1166,8 +1184,44 @@ mod tests {
     fn swift_conditions_in_project_yml() {
         let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
         let setting = |app: &str| super::swift_conditions_setting(&crate::project::Project::load(&examples.join(app)).unwrap());
-        assert_eq!(setting("capabilities"), "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: ['$(inherited)', 'FERROTWIN_CONTACTS_ADDRESS_BOOK']\n");
+        assert_eq!(setting("capabilities"), "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: ['$(inherited)', 'FERROTWIN_AUTH_GOOGLE_IOS_SDK', 'FERROTWIN_CONTACTS_ADDRESS_BOOK']\n");
         assert_eq!(setting("notes"), "");
+    }
+
+    /// Google's SDK is in an app that asks for it (the capabilities example does), and in no other.
+    #[test]
+    fn googles_sdk_only_with_its_feature() {
+        let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let mut project = crate::project::Project::load(&examples.join("capabilities")).unwrap();
+        let has = |project: &crate::project::Project| {
+            let packages = super::swift_packages(&project.capabilities).unwrap();
+            let plist = super::with_fragments(project, "", "").unwrap().unwrap_or_default();
+            (
+                packages.iter().any(|p| p.name == "GoogleSignIn"),
+                super::swift_conditions_setting(project).contains("AUTH_GOOGLE"),
+                plist.contains("com.googleusercontent.apps."),
+            )
+        };
+        assert_eq!(has(&project), (true, true, true));
+        let google = project.capabilities.iter_mut().find(|c| c.package == "ferrotwin-auth-google").unwrap();
+        assert!(google.features.remove("ios-sdk"));
+        assert_eq!(has(&project), (false, false, false));
+    }
+
+    /// One package two capabilities bring is there once; at two versions it's an error that names both.
+    #[test]
+    fn capabilities_agree_on_a_swift_package() {
+        let capability = |package: &str, version: &str| {
+            let meta = serde_json::from_value(serde_json::json!({
+                "name": package,
+                "ios-packages": [{ "name": "Sdk", "url": "https://example.com/sdk", "exact": version }],
+            }))
+            .unwrap();
+            crate::project::Capability { package: package.into(), crate_name: package.into(), dir: std::path::PathBuf::new(), meta, features: Default::default() }
+        };
+        assert_eq!(super::swift_packages(&[capability("a", "1.0.0"), capability("b", "1.0.0")]).unwrap().len(), 1);
+        let error = super::swift_packages(&[capability("a", "1.0.0"), capability("b", "2.0.0")]).unwrap_err();
+        assert!(error.starts_with("a and b both bring the Swift package Sdk") && error.contains("1.0.0") && error.contains("2.0.0"), "{error}");
     }
 
     /// ferrotwin-whisper's whisper.cpp is C++ on Accelerate: an app with it links libc++ and the

@@ -18,6 +18,11 @@ ferrotwin.workspace = true
 ferrotwin-auth.workspace = true
 uniffi.workspace = true
 
+[features]
+# iOS signs in with Google's own SDK (GoogleSignIn) instead of its page over ferrotwin-auth. The same
+# API; nothing changes on Android.
+ios-sdk = []
+
 [dev-dependencies]
 # A fake server for iOS's way.
 ferrotwin-http.workspace = true
@@ -36,7 +41,12 @@ android-dependencies = [
     "com.google.android.gms:play-services-base:18.9.0",
     "androidx.activity:activity-ktx:1.13.0",
 ]
-# No iOS adapter: ferrotwin-auth's shows the page, and the rest is Rust.
+# Nothing without `ios-sdk`: ferrotwin-auth's adapter shows the page, and the rest is Rust.
+ios-install = "TwinAuthGoogle.install"
+
+# ios/Info.ios-sdk.plist has the URL scheme the SDK wants.
+[package.metadata.ferrotwin.ios-features.ios-sdk]
+packages = [{ name = "GoogleSignIn", url = "https://github.com/google/GoogleSignIn-iOS", exact = "10.1.0" }]
 
 [lints]
 workspace = true

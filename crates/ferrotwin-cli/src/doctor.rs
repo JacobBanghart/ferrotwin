@@ -131,17 +131,15 @@ pub fn run(app: &Path, platform: Option<Platform>) -> Result<(), String> {
     verdict(problems, &failing, &scope, platform)
 }
 
-/// What each capability puts into the generated projects: its Maven dependencies (with those of
-/// its features the app turns on) and its Swift packages, with their versions. A capability with
+/// What each capability puts into the generated projects: its Maven dependencies and its Swift packages (with
+/// those of its features the app turns on), with their versions. A capability with
 /// neither has no line.
 pub fn capability_pins(capabilities: &[crate::project::Capability]) -> Vec<String> {
     let mut lines = Vec::new();
     for capability in capabilities {
         let maven: Vec<&String> = capability.android_dependencies().collect();
         let swift: Vec<String> = capability
-            .meta
-            .ios_packages
-            .iter()
+            .ios_packages()
             .map(|p| format!("{} {} ({})", p.name, p.version().map_or_else(|e| e, |v| v.to_string()), p.url))
             .collect();
         if maven.is_empty() && swift.is_empty() {
@@ -395,6 +393,10 @@ mod tests {
                 "android-dependencies": ["com.example:sdk:1.2.3"],
                 "android-features": { "extra": { "dependencies": ["com.example:extra:4.5.6"] } },
                 "ios-packages": [{ "name": "Sdk", "url": "https://example.com/sdk-ios", "exact": "7.8.9" }],
+                "ios-features": {
+                    "extra": { "packages": [{ "name": "Extra", "url": "https://example.com/extra-ios", "exact": "1.1.1" }] },
+                    "off": { "packages": [{ "name": "Off", "url": "https://example.com/off-ios", "exact": "1.1.1" }] },
+                },
             }),
             &["extra"],
         );
@@ -407,7 +409,7 @@ mod tests {
         assert_eq!(
             super::capability_pins(&[sdk, haptics, loose]),
             [
-                "ferrotwin-sdk: Android com.example:sdk:1.2.3, com.example:extra:4.5.6; iOS Sdk 7.8.9 (exact) (https://example.com/sdk-ios)",
+                "ferrotwin-sdk: Android com.example:sdk:1.2.3, com.example:extra:4.5.6; iOS Sdk 7.8.9 (exact) (https://example.com/sdk-ios), Extra 1.1.1 (exact) (https://example.com/extra-ios)",
                 "ferrotwin-loose: iOS Loose 2.0.0 or later before the next major (https://example.com/loose)",
             ]
         );
