@@ -352,6 +352,35 @@ fn check_google_scheme(config: &Config) -> Result<(), String> {
     Ok(())
 }
 
+/// ferrotwin-push's settings for Firebase on iOS (`ios-fcm`): Firebase's SDK ends the app for ones that
+/// can't be right, when it registers.
+fn check_firebase_on_ios(config: &Config) -> Result<(), String> {
+    let Some(push) = config.sections.get("push") else { return Ok(()) };
+    let check = |key: &str, good: fn(&str) -> bool, what: &str| match push.get(key) {
+        Some(value) if !value.as_str().is_some_and(good) => Err(format!("[push] {key} = {value}: {what}, from the Firebase project's settings")),
+        _ => Ok(()),
+    };
+    check(
+        "ios-firebase-app-id",
+        |id| {
+            let parts: Vec<&str> = id.split(':').collect();
+            matches!(parts[..], ["1", number, "ios", hash]
+                if !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())
+                    && !hash.is_empty() && hash.bytes().all(|b| b.is_ascii_hexdigit()))
+        },
+        "the iOS app's ID, like \"1:123456789012:ios:0123456789abcdef012345\" (GOOGLE_APP_ID in GoogleService-Info.plist)",
+    )?;
+    check(
+        "ios-firebase-api-key",
+        |key| key.len() == 39 && key.starts_with('A') && key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
+        "the iOS app's API key, 39 characters that start with A (API_KEY in GoogleService-Info.plist)",
+    )?;
+    if push.contains_key("ios-firebase-app-id") {
+        check("firebase-project-id", |id| !id.is_empty(), "the project's ID")?;
+    }
+    Ok(())
+}
+
 /// ferrotwin's runtime and adapters run on API 24 and up.
 fn check_min_sdk(min_sdk: u32) -> Result<(), String> {
     let lowest = crate::android::LOWEST_MIN_SDK;
@@ -641,6 +670,7 @@ impl Project {
         check_icon_background(&config.app).map_err(|e| format!("{}: {e}", config_path.display()))?;
         check_redirect_scheme(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
         check_google_scheme(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
+        check_firebase_on_ios(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
         if config.app.start_in_background && config.app.start.is_none() {
             return Err(format!("{}: start-in-background = true, but there's no start to run", config_path.display()));
         }
@@ -1473,6 +1503,25 @@ mod tests {
         }
         assert!(check("[auth-google]\nios-url-scheme = \"com.googleusercontent.apps.9-link\"\n").unwrap_err().contains("in `links` too"));
         assert!(check("[auth-google]\nios_url_scheme = \"com.googleusercontent.apps.1\"\n").unwrap_err().contains("[auth-google] has no `ios_url_scheme`"));
+    }
+
+    #[test]
+    fn firebases_ios_settings_are_ones_it_takes() {
+        let check = |push: &str| {
+            let app = "[app]\nid = \"com.example.app\"\nname = \"App\"\nversion = \"1.0\"\nbuild = 1\nroot = \"Home\"\n[push]\n";
+            check_firebase_on_ios(&toml::from_str(&format!("{app}{push}")).unwrap())
+        };
+        // Android's own aren't this check's.
+        assert_eq!(check("firebase-app-id = \"made-up\"\nfirebase-api-key = \"made-up\"\n"), Ok(()));
+        let key = format!("A{}", "0".repeat(38));
+        assert_eq!(check(&format!("firebase-project-id = \"p\"\nios-firebase-app-id = \"1:123456789012:ios:0123456789abcdef012345\"\nios-firebase-api-key = \"{key}\"\n")), Ok(()));
+        for bad in ["", "made-up", "1:12:android:0f", "2:12:ios:0f", "1::ios:0f", "1:12:ios:", "1:12:ios:xyz", "1:12:ios:0f:1"] {
+            assert!(check(&format!("ios-firebase-app-id = \"{bad}\"\n")).unwrap_err().contains("GOOGLE_APP_ID"), "{bad}");
+        }
+        for bad in ["", "made-up", &key[1..], &format!("B{}", &key[1..]), &format!("{}!", &key[1..])] {
+            assert!(check(&format!("ios-firebase-api-key = \"{bad}\"\n")).unwrap_err().contains("39 characters"), "{bad}");
+        }
+        assert!(check("firebase-project-id = \"\"\nios-firebase-app-id = \"1:12:ios:0f\"\n").unwrap_err().contains("firebase-project-id"));
     }
 
     #[test]

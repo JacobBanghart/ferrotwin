@@ -1208,6 +1208,26 @@ mod tests {
         assert_eq!(has(&project), (false, false, false));
     }
 
+    /// Firebase is in no app that didn't ask for it: the capabilities example, which has its settings and
+    /// not the feature.
+    #[test]
+    fn firebase_only_with_ios_fcm() {
+        let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let mut project = crate::project::Project::load(&examples.join("capabilities")).unwrap();
+        let has = |project: &crate::project::Project| {
+            let packages = super::swift_packages(&project.capabilities).unwrap();
+            let plist = super::with_fragments(project, "", "").unwrap().unwrap_or_default();
+            (
+                packages.iter().any(|p| p.name == "FirebaseMessaging"),
+                super::swift_conditions_setting(project).contains("FERROTWIN_PUSH_IOS_FCM"),
+                plist.contains("FirebaseMessagingInstallationIdEnabled") && plist.contains("1:000000000000:ios:"),
+            )
+        };
+        assert_eq!(has(&project), (false, false, false));
+        project.capabilities.iter_mut().find(|c| c.package == "ferrotwin-push").unwrap().features.insert("ios-fcm".into());
+        assert_eq!(has(&project), (true, true, true));
+    }
+
     /// One package two capabilities bring is there once; at two versions it's an error that names both.
     #[test]
     fn capabilities_agree_on_a_swift_package() {

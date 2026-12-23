@@ -59,6 +59,10 @@ ios-url-scheme = "com.googleusercontent.apps.000000000000-ios"
 firebase-project-id = "ferrotwin-capabilities"
 firebase-app-id = "1:000000000000:android:0000000000000000"
 firebase-api-key = "made-up"
+# The iOS app's, in the same project: only for ferrotwin-push's `ios-fcm` feature, which this example
+# doesn't turn on (iOS CI builds it once with it). Made up as well.
+ios-firebase-app-id = "1:000000000000:ios:0000000000000000"
+ios-firebase-api-key = "A00000000000000000000000000000000000000"
 # The channel for a message that names none; `start` makes it.
 android-channel = "news"
 

@@ -1,6 +1,6 @@
 //! Push notifications from the app's server, to one phone: a notification the user sees, whose tap
 //! opens the app where the message says, or data for the app's Rust. Apple's push service (APNs)
-//! on iOS, Firebase Cloud Messaging (FCM) on Android.
+//! on iOS, Firebase Cloud Messaging (FCM) on Android; with the `ios-fcm` feature, FCM on both.
 //!
 //! ```ignore
 //! // In ferrotwin.toml's `start`, before any screen, so a tap that launched the app lands too:
@@ -24,7 +24,8 @@
 //! **This never asks for permission**: visible notifications need
 //! `ferrotwin_notifications::request_permission`; data doesn't.
 //!
-//! The server needs both services' APIs; [`PushToken::service`] says which one a token is for.
+//! The server needs both services' APIs (only FCM's with `ios-fcm`); [`PushToken::service`] says which
+//! one a token is for.
 //! docs/reference/ferrotwin-push.md has the setup and the same message in both forms.
 
 use std::collections::HashMap;
@@ -41,7 +42,7 @@ uniffi::setup_scaffolding!();
 pub enum PushService {
     /// Apple's push notification service (iOS).
     Apns,
-    /// Firebase Cloud Messaging (Android).
+    /// Firebase Cloud Messaging (Android, and iOS with the `ios-fcm` feature).
     Fcm,
 }
 
@@ -60,7 +61,7 @@ pub struct PushToken {
 /// A message from the server.
 #[derive(uniffi::Record, Clone, Debug, Default, PartialEq, Eq)]
 pub struct PushMessage {
-    /// FCM's message id. None on iOS, which doesn't pass APNs' on: put one in `data`.
+    /// FCM's message id. None from APNs, whose own iOS doesn't pass on: put one in `data`.
     pub id: Option<String>,
     /// The app's own keys: FCM's `data`; on iOS what's beside `aps`, a value that isn't text
     /// written as JSON.
@@ -79,9 +80,10 @@ pub enum PushError {
     /// or no platform installed.
     Unavailable,
     /// The build isn't set up for push: iOS signed without the Push Notifications entitlement,
-    /// Android without a Firebase project's settings.
+    /// Android without a Firebase project's settings (iOS's, with `ios-fcm`, are checked when the app is
+    /// built).
     NotConfigured { message: String },
-    /// Anything else (no network, on Android). The message is for the log.
+    /// Anything else (no network, with FCM). The message is for the log.
     Failed { message: String },
 }
 
@@ -182,7 +184,8 @@ fn platform() -> Option<Arc<dyn PushPlatform>> {
 /// user nothing: a notification shows only once they've allowed them
 /// (`ferrotwin_notifications::request_permission`).
 ///
-/// With no network, Android answers `Failed`; iOS answers once there is one.
+/// With no network, Android answers `Failed`, and iOS answers once there is one (with `ios-fcm` it may
+/// be `Failed` too).
 pub fn register(answer: impl FnOnce(Result<PushToken, PushError>) + Send + 'static) {
     let Some(platform) = platform() else {
         log::warn!("ferrotwin-push: no platform installed");

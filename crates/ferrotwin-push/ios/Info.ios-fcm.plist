@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- TwinPush hands Firebase the device token itself. -->
+    <key>FirebaseAppDelegateProxyEnabled</key>
+    <false/>
+    <!-- Nothing registers until the app does. -->
+    <key>FirebaseMessagingAutoInitEnabled</key>
+    <false/>
+    <!-- By Firebase installation ID (a message's `fid`), as on Android. -->
+    <key>FirebaseMessagingInstallationIdEnabled</key>
+    <true/>
+    <!-- What GoogleService-Info.plist would give (TwinPushFirebase.swift). -->
+    <key>FerrotwinPushFirebaseProject</key>
+    <string>$(ferrotwin:firebase-project-id)</string>
+    <key>FerrotwinPushFirebaseApp</key>
+    <string>$(ferrotwin:ios-firebase-app-id)</string>
+    <key>FerrotwinPushFirebaseKey</key>
+    <string>$(ferrotwin:ios-firebase-api-key)</string>
+</dict>
+</plist>

@@ -3,13 +3,13 @@
 Push notifications: the app's server sends a message to one phone. Either the user sees a
 notification, and a tap on it opens the app where the message says, or the app's Rust gets data,
 woken for a moment if it isn't in front. iOS: Apple's push service (APNs), with no SDK. Android:
-Firebase Cloud Messaging (FCM).
+Firebase Cloud Messaging (FCM). A server that speaks only FCM can have it [on iOS too](#fcm-on-ios-too).
 
 **The app writes no Kotlin and no Swift for this**: the Firebase setup, the messaging service, the
 application delegate, the entitlement and the notification shown in front are all in the crate. An
 app has its settings in ferrotwin.toml and its handlers in Rust.
 
-The server calls two APIs, APNs' and FCM's; each token says which one it's for.
+The server calls two APIs, APNs' and FCM's, unless iOS has FCM too; each token says which one it's for.
 
 ## Setting it up
 
@@ -42,6 +42,49 @@ ship inside every app. The server's service account key is one, and never goes i
 identifier, sign with a provisioning profile made after that (`[ios]` in ferrotwin.toml), and make
 an APNs key (`.p8`) for the server. The crate adds the `aps-environment` entitlement (`development`
 in a development build, `production` in a release) and the `remote-notification` background mode.
+
+## FCM on iOS too
+
+By default the server calls two APIs, and the iOS app has no SDK for push. With the `ios-fcm` feature
+iOS registers with FCM as well, by way of Firebase's own SDK (Firebase Messaging 13.3.0), and the server
+calls FCM's alone. Messages still reach an iPhone through Apple's service: Firebase hands them on.
+
+Take it when the server, or the service that sends for it, speaks only FCM. Otherwise leave it: it's an SDK
+of several packages in the app, and Google sees every message.
+
+```toml
+# Cargo.toml
+ferrotwin-push = { version = "=0.6.0", features = ["ios-fcm"] }
+```
+
+```toml
+# ferrotwin.toml, beside the settings above
+[push]
+ios-firebase-app-id = "1:123456789012:ios:0123456789abcdef012345"
+ios-firebase-api-key = "AIza…"
+```
+
+1. In the same Firebase project add an iOS app, with `[app] id` as its bundle ID, and copy the two values: in the
+   GoogleService-Info.plist it offers they are `GOOGLE_APP_ID` and `API_KEY`. The file itself isn't needed.
+2. In the project's settings, under Cloud Messaging, upload the APNs key (`.p8`) with its key ID and your team
+   ID. It takes one for development (builds from Xcode), one for production, or both: a key made for both of
+   Apple's environments goes in both. The rest of the Apple setup is as above. Without the key the app registers, and nothing arrives.
+3. Build with Xcode 26.2 or later, which Firebase asks for.
+
+The Rust API is the same, and so is Android. What changes on iOS:
+
+- A token's `service` is `Fcm`, and it's a `fid`, as Android's. An app that had APNs tokens gets the new one at
+  its next launch (`on_token`): the server then has to forget the old one, or the user hears twice.
+- A message's `id` is there.
+- With no network `register` may answer `Failed`, as on Android, within 30 seconds. Firebase goes on trying
+  for some minutes, and so does the next launch: `on_token` hears.
+- `unregister` with no network: Apple's service stops at once, so nothing arrives. Firebase may not hear
+  until the server's next message to that token.
+- Firebase starts when the app registers, not before. It doesn't touch the app's delegates. Its line in the log
+  that "the default Firebase app has not yet been configured" is the crate asking, just before it does that.
+
+What the server sends an iPhone is in [What the server sends](#what-the-server-sends): FCM's form, with an
+`apns` part.
 
 ## The API
 
@@ -86,12 +129,12 @@ ferrotwin_push::unregister();
   dropping `wake` finishes it too.
 - `PushMessage`: `data`, the app's own keys, all text (on iOS a value that isn't text comes as
   JSON); `title` and `body`; `id`, FCM's message id. Android doesn't say the title and text when a
-  notification it showed itself is tapped, and iOS never says an id: put what the app needs in
+  notification it showed itself is tapped, and APNs' messages have no id: put what the app needs in
   `data`.
 - `PushError`: `Unavailable` (no Google Play services, a simulator that can't register, no
   platform installed), `NotConfigured { message }` (iOS: signed without the entitlement; Android:
   a setting that can't be one, such as a mistyped API key), `Failed { message }` (no network, or a Firebase project
-  that doesn't exist). With no network iOS doesn't fail: it answers once there is one.
+  that doesn't exist). With no network iOS doesn't fail (without `ios-fcm`): it answers once there is one.
 - `unregister()`: no more pushes to this phone, and no registering at launch. Tell the server too:
   with no network, Android tells Firebase at a later launch, and messages arrive until then.
 
@@ -142,6 +185,22 @@ and FCM with no `notification`:
 { "message": { "fid": "<token>", "data": { "order": "41" }, "android": { "priority": "HIGH" } } }
 ```
 
+To an iPhone with `ios-fcm`, FCM's form with what Apple's service wants in `apns`: for a notification its
+sound, and for data what wakes the app. One message can have both `android` and `apns`.
+
+```json
+{ "message": { "fid": "<token>",
+    "notification": { "title": "Shipped", "body": "Order 41 is on its way" },
+    "data": { "order": "41" },
+    "apns": { "payload": { "aps": { "sound": "default" } } } } }
+```
+
+```json
+{ "message": { "fid": "<token>", "data": { "order": "41" },
+    "apns": { "headers": { "apns-push-type": "background", "apns-priority": "5" },
+              "payload": { "aps": { "content-available": 1 } } } } }
+```
+
 - **`fid`, not `token`**: the crate registers with FCM's newer registration, a Firebase
   installation ID, since registration tokens are deprecated. A server library too old to know `fid`
   needs an update.
@@ -153,6 +212,8 @@ and FCM with no `notification`:
 - A message can come twice, or late, or not at all: treat it as a hint, and fetch what matters.
 
 ## What each platform does
+
+With `ios-fcm`, iOS is as in its column here: Apple's service delivers either way.
 
 | | Android (FCM) | iOS (APNs) |
 |---|---|---|
@@ -183,13 +244,16 @@ user do the rest: don't pay, delete or sign in because `on_opened` said so.
   the app isn't in front (Android shows that one itself), and iOS needs a second program in the app (a
   notification service extension) for one, which ferrotwin doesn't generate. Nor are there action
   buttons.
-- **FCM on iOS**, for a server that speaks only FCM: #67.
+- **The Firebase console's "recipient time zone"** on iOS, with `ios-fcm`: Firebase's SDK would show such a
+  message itself, later, and isn't asked to. Topics aren't there on either platform: send to tokens.
 - **Phones without Google Play services**: `register` answers `Unavailable`.
 
 ## Store review
 
 - The App Store doesn't allow marketing pushes to users who haven't opted in (guideline 4.5.4), nor
   an app that needs push to work.
+- With `ios-fcm` the iOS app has Google's SDK and an installation ID of Firebase's: say so in the App
+  Store's privacy answers, as for Android in Google Play's.
 - Personal data in a message passes through Google or Apple: declare it in the privacy answers, or
   send only an id and let the app fetch the rest.
 

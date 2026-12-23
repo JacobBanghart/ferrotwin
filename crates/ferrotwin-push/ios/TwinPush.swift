@@ -1,7 +1,7 @@
 // ferrotwin-push on iOS: Apple's push service. The token, its failure and background pushes come to
 // the application's delegate (TwinApplicationDelegate); a push shown in front and a tapped one come
 // to the notification center's, which is TwinNotifications', through its remotePresented and
-// remoteOpened.
+// remoteOpened. With the `ios-fcm` feature the token is Firebase's (TwinPushFirebase.swift).
 
 import UIKit
 import UserNotifications
@@ -27,8 +27,14 @@ enum TwinPush {
     @MainActor
     final class Delegate: TwinApplicationDelegate {
         func didRegisterForRemoteNotifications(deviceToken: Data) {
+            #if FERROTWIN_PUSH_IOS_FCM
+            // Unregistered since: Firebase shouldn't hear of it.
+            guard UserDefaults.standard.bool(forKey: Adapter.wanted) else { return }
+            TwinPushFirebase.shared.register(deviceToken: deviceToken, sandbox: TwinPush.sandbox())
+            #else
             let token = deviceToken.map { String(format: "%02x", $0) }.joined()
             pushRegistered(token: PushToken(service: .apns, token: token, sandbox: TwinPush.sandbox()))
+            #endif
         }
 
         func didFailToRegisterForRemoteNotifications(error: Error) {
@@ -65,8 +71,16 @@ enum TwinPush {
         }
 
         func unregisterDevice() {
+            #if FERROTWIN_PUSH_IOS_FCM
+            let was = UserDefaults.standard.bool(forKey: Self.wanted)
+            #endif
             UserDefaults.standard.set(false, forKey: Self.wanted)
-            DispatchQueue.main.async { UIApplication.shared.unregisterForRemoteNotifications() }
+            DispatchQueue.main.async {
+                UIApplication.shared.unregisterForRemoteNotifications()
+                #if FERROTWIN_PUSH_IOS_FCM
+                if was { TwinPushFirebase.shared.unregister() }
+                #endif
+            }
         }
 
         /// The id a message goes to Rust with; `completion` hears when it's done, or when the time is up.
@@ -98,13 +112,25 @@ enum TwinPush {
     /// The payload as Rust has it: `aps`' alert, and the app's own keys as text.
     private static func message(_ userInfo: [AnyHashable: Any]) -> PushMessage {
         var data: [String: String] = [:]
-        for case let (key as String, value) in userInfo where key != "aps" {
+        for case let (key as String, value) in userInfo where key != "aps" && !firebases(key) {
             data[key] = text(value)
         }
         let alert = (userInfo["aps"] as? [String: Any])?["alert"]
         let parts = alert as? [String: Any]
-        return PushMessage(id: nil, data: data, title: parts?["title"] as? String, body: parts?["body"] as? String ?? alert as? String)
+        return PushMessage(id: id(userInfo), data: data, title: parts?["title"] as? String, body: parts?["body"] as? String ?? alert as? String)
     }
+
+    #if FERROTWIN_PUSH_IOS_FCM
+    private static func id(_ userInfo: [AnyHashable: Any]) -> String? { userInfo["gcm.message_id"] as? String }
+
+    /// Firebase's own keys, which a message's `data` can't have: Android's leaves them out as well.
+    private static func firebases(_ key: String) -> Bool {
+        key.hasPrefix("google.") || key.hasPrefix("gcm.") || ["from", "message_type", "collapse_key", "fcm_options"].contains(key)
+    }
+    #else
+    private static func id(_: [AnyHashable: Any]) -> String? { nil }
+    private static func firebases(_: String) -> Bool { false }
+    #endif
 
     /// Text as it is, anything else as JSON (`42`, `true`, `{"a":1}`).
     private static func text(_ value: Any) -> String {

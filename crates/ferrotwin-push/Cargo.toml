@@ -7,6 +7,11 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 
+[features]
+# iOS registers with Firebase Cloud Messaging too (Firebase's SDK), for a server that speaks only
+# FCM. The same API; nothing changes on Android.
+ios-fcm = []
+
 [dependencies]
 log = "0.4"
 # ferrotwin::task::on_main: a token or a tap reaches the app on the UI thread.
@@ -33,6 +38,9 @@ ios-delegate = "TwinPush.delegate"
 ios-frameworks = ["UserNotifications"]
 # Which of Apple's push services the app registers with: the sandbox in a development build.
 ios-entitlements = { "aps-environment" = { debug = "development", release = "production" } }
+
+[package.metadata.ferrotwin.ios-features.ios-fcm]
+packages = [{ name = "FirebaseMessaging", url = "https://github.com/firebase/firebase-ios-sdk", exact = "13.3.0" }]
 
 [lints]
 workspace = true
