@@ -59,6 +59,9 @@ object TwinBiometrics {
     }
     private var asking: Asking? = null
 
+    /** [giveUpIfGone]'s next look, on [main]: one at a time, and none with the activity paused. */
+    private val looks = Any()
+
     /** When the last prompt was answered, by [SystemClock.uptimeMillis]. */
     private var answeredAt = 0L
 
@@ -71,21 +74,21 @@ object TwinBiometrics {
                     // Not a late answer to a prompt that went with another activity.
                     asking?.takeIf { activity in it.over && !it.pin }?.let { adapter.finished(it, result) }
                 }
-                asking?.let {
-                    if (it.activity == null && it.over.last()?.javaClass == activity.javaClass) {
-                        it.activity = activity
-                        it.over += activity
-                    }
+                // Made again, so with a state: without one it's a second activity, over the PIN screen.
+                asking?.takeIf { state != null && it.activity == null && it.over.last()?.javaClass == activity.javaClass }?.let {
+                    it.activity = activity
+                    it.over += activity
                 }
             }
 
             override fun onActivityStarted(activity: Activity) {}
 
             override fun onActivityResumed(activity: Activity) {
-                asking?.takeIf { it.left || it.activity !== activity }?.let { giveUpIfGone(it, activity, 0) }
+                asking?.takeIf { it.left || it.activity !== activity }?.let { giveUpIfGone(it, activity) }
             }
 
             override fun onActivityPaused(activity: Activity) {
+                main.removeCallbacksAndMessages(looks)
                 asking?.takeIf { it.activity === activity }?.left = true
             }
 
@@ -98,6 +101,7 @@ object TwinBiometrics {
                 // activity from under the PIN screen.
                 if (activity.isChangingConfigurations || (asked.pin && !activity.isFinishing)) {
                     asked.activity = null
+                    asked.left = true
                 } else {
                     // The library cancelled the prompt when the activity left the screen, and its
                     // answer is lost if the activity goes first.
@@ -120,18 +124,19 @@ object TwinBiometrics {
      * the PIN screen would answer). Two looks a second apart with the focus here, and it's
      * cancelled: an unanswered prompt would refuse every later one.
      */
-    private fun giveUpIfGone(asked: Asking, activity: Activity, focused: Int) {
-        main.postDelayed({
-            if (asking !== asked || TwinRuntime.activity !== activity) return@postDelayed
+    private fun giveUpIfGone(asked: Asking, activity: Activity, focused: Int = 0) {
+        main.removeCallbacksAndMessages(looks)
+        main.postAtTime({
+            if (asking !== asked) return@postAtTime
             when {
-                !activity.hasWindowFocus() -> giveUpIfGone(asked, activity, 0)
+                !activity.hasWindowFocus() -> giveUpIfGone(asked, activity)
                 focused == 0 -> giveUpIfGone(asked, activity, 1)
                 else -> {
                     finish(BiometricError.Cancelled)
-                    asked.activity?.let { launchers[it]?.cancel() }
+                    asked.activity?.let { runCatching { launchers[it]?.cancel() } }
                 }
             }
-        }, 1000)
+        }, looks, SystemClock.uptimeMillis() + 1000)
     }
 
     private fun finish(error: BiometricError?) {
@@ -207,6 +212,9 @@ object TwinBiometrics {
 
         private fun askPin(asked: Asking) {
             asked.pin = true
+            // The activity has the focus until the PIN screen starts, which can take a while.
+            main.removeCallbacksAndMessages(looks)
+            asked.left = false
             try {
                 @Suppress("DEPRECATION") // What there is before Android 11.
                 val screen = application.getSystemService(KeyguardManager::class.java)
@@ -231,16 +239,17 @@ object TwinBiometrics {
                 is AuthenticationResult.Error -> when (result.errorCode) {
                     BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_NEGATIVE_BUTTON, BiometricPrompt.ERROR_CANCELED,
                     BiometricPrompt.ERROR_TIMEOUT -> BiometricError.Cancelled
-                    // The PIN still passes, and ends the lockout.
-                    BiometricPrompt.ERROR_LOCKOUT, BiometricPrompt.ERROR_LOCKOUT_PERMANENT ->
-                        if (asked.request.ownPin) return askPin(asked) else BiometricError.LockedOut
+                    BiometricPrompt.ERROR_LOCKOUT, BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> BiometricError.LockedOut
                     BiometricPrompt.ERROR_NO_BIOMETRICS, BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL -> BiometricError.NotEnrolled
                     BiometricPrompt.ERROR_HW_NOT_PRESENT, BiometricPrompt.ERROR_HW_UNAVAILABLE,
                     BiometricPrompt.ERROR_SECURITY_UPDATE_REQUIRED -> BiometricError.Unavailable
                     else -> BiometricError.Failed("${result.errString} (${result.errorCode})")
                 }
             }
-            finish(error)
+            // No face or finger will do now (Android 9 can't tell before the prompt that none is set
+            // up), but the PIN will, and it ends a lockout.
+            val pinWill = error == BiometricError.LockedOut || error == BiometricError.NotEnrolled || error == BiometricError.Unavailable
+            if (asked.request.ownPin && pinWill) askPin(asked) else finish(error)
         }
     }
 }

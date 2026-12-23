@@ -117,6 +117,12 @@ cleanup() {
 
 trap cleanup EXIT
 adb shell locksettings set-pin $pin
+# Straight to the PIN. (Android 9 can't tell that there's no fingerprint before it asks.)
+answers=0
+flow open -e CAN='Fingerprint: .*, or PIN: Ready'
+ask bio-unlock-pin
+enter_pin
+ended Unlocked pin-only
 enrol
 answers=0
 flow open -e CAN='Fingerprint: Ready, or PIN: Ready'

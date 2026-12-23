@@ -156,7 +156,7 @@ pub fn kind() -> Option<BiometricKind> {
 
 /// Shows the system's prompt; `answer` gets how it ended, on the UI thread and outside any action,
 /// never before this returns. Ask from the app's action, with the app on screen: the system cancels
-/// the prompt when the app leaves it (Android 8 to 10's PIN screen waits for them instead). On
+/// the prompt when the app leaves it (before Android 11, the PIN screen waits for them instead). On
 /// Android it stays up while the activity is made again (a rotation, dark mode). If the system ends
 /// the app under it, nothing answers. Don't ask again from [`BiometricError::Cancelled`] itself:
 /// the person just said no, and the last prompt may not be quite gone.

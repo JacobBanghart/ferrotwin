@@ -98,7 +98,7 @@ Android versions the last prompt's end can cancel the next one. On Android the p
 a rotation or a switch to dark mode, which make the activity again, and answers the new one. If the
 system ends the app under the prompt, the prompt goes with it, and nothing answers.
 
-On Android 8 to 10 the PIN is a screen of its own over the app, and leaving the app doesn't cancel
+Before Android 11 the PIN is a screen of its own over the app, and leaving the app doesn't cancel
 it: it's still there when they come back, and answers when they're done with it. (If Android opens
 the app a second time instead, over the PIN, that's `Cancelled`.)
 
