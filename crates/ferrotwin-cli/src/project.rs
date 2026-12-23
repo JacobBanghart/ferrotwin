@@ -1266,7 +1266,8 @@ mod tests {
         for entry in std::fs::read_dir(&crates).unwrap() {
             let dir = entry.unwrap().path();
             let Ok(lib) = std::fs::read_to_string(dir.join("src/lib.rs")) else { continue };
-            let only = dir.join("android").is_dir() && !dir.join("ios").is_dir();
+            // ferrotwin-auth-google's iOS side is Rust, over ferrotwin-auth.
+            let only = dir.join("android").is_dir() && !dir.join("ios").is_dir() && !dir.ends_with("ferrotwin-auth-google");
             let lines: Vec<&str> = lib.lines().map(str::trim).collect();
             let refuses = lines.windows(2).any(|w| w[0] == "#[cfg(target_os = \"ios\")]" && w[1].starts_with("compile_error!("));
             assert_eq!(only, refuses, "{}: android only {only}, refuses iOS {refuses}", dir.display());

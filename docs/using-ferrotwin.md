@@ -419,6 +419,7 @@ ferrotwin-notifications = "=0.6.0"
 | `ferrotwin-secure` | small secrets (tokens, keys) encrypted on the phone, synchronous, gone with the app (docs/reference/ferrotwin-secure.md) | — |
 | `ferrotwin-biometrics` | is it the phone's owner: Face ID, Touch ID, Android's biometric prompt, and the PIN or passcode if the app allows it (docs/reference/ferrotwin-biometrics.md) | `[biometrics] face-id-reason` |
 | `ferrotwin-auth` | sign in with an OpenID Connect or OAuth 2 server in the system's sign-in browser, and refresh; the app gets tokens (docs/reference/ferrotwin-auth.md) | `[auth] redirect-scheme` |
+| `ferrotwin-auth-google` | sign in with Google: Android's own account sheet, Google's page in iOS's sign-in browser; the app gets an ID token for its server (docs/reference/ferrotwin-auth-google.md) | `[auth] redirect-scheme`, for ferrotwin-auth |
 | `ferrotwin-location` | one fix, or fixes while the app is in front; asks "while using the app" (docs/reference/ferrotwin-location.md) | `[location] when-in-use-reason` |
 | `ferrotwin-web` | a web page in the system's in-app browser, the user staying in the app, or a web view in a screen (`Native("TwinWebView", …)`) with a bridge to Rust (docs/reference/ferrotwin-web.md) | — |
 | `ferrotwin-background` | Rust work while the app isn't open, when the system allows: perhaps never on iOS (docs/reference/ferrotwin-background.md) | `[background] jobs` |

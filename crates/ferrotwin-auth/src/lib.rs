@@ -119,6 +119,8 @@ pub enum AuthError {
     /// No browser on the phone, no screen in front to show it from, or no platform installed (a
     /// host test without a fake).
     Unavailable,
+    /// No Google account on the phone (only from ferrotwin-auth-google, on Android).
+    NoAccount,
     /// The redirect wasn't an answer to this sign-in: its `state`, its address or its issuer is
     /// another's. Nothing in it was used.
     StateMismatch,
@@ -139,7 +141,8 @@ impl fmt::Display for AuthError {
         match self {
             AuthError::Cancelled => f.write_str("cancelled"),
             AuthError::Busy => f.write_str("a sign-in is under way already"),
-            AuthError::Unavailable => f.write_str("no browser to sign in with here"),
+            AuthError::Unavailable => f.write_str("nothing to sign in with here"),
+            AuthError::NoAccount => f.write_str("no account on the phone"),
             AuthError::StateMismatch => f.write_str("the redirect wasn't for this sign-in"),
             AuthError::Provider { error, description: Some(description) } => write!(f, "the server refused: {error} ({description})"),
             AuthError::Provider { error, description: None } => write!(f, "the server refused: {error}"),

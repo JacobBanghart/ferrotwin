@@ -6,6 +6,13 @@ the answers are `auth_browsed(id, url)` and `auth_browse_failed(id, error)`, onl
 platform trait cross UniFFI, and what's for Google and Apple (their requests, credentials and
 `NoAccount`) comes with them, in #68 and #69.
 
+**Google is built** but for the GoogleSignIn SDK on iOS, as a crate of its own, ferrotwin-auth-google
+(#68); docs/reference/ferrotwin-auth-google.md is what it does. A crate, not a part of ferrotwin-auth:
+an app with only its own server then has none of Google's libraries (Kotlin has no `#if` to leave
+them out by). Apple's can be one too, whose entitlement comes only to the apps that have it. The ID
+token's audience on iOS is the iOS client: Google documents no `audience` parameter, though its SDK
+sends one.
+
 **Size:** L, in three parts: OIDC/OAuth core (M), Google (M), Sign in with Apple (S).
 **Depends on**, all built: ferrotwin-http (the token requests), G2 (Apple's entitlement; #69 needs it
 optional, below), G1 (only for

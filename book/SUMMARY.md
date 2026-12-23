@@ -17,6 +17,7 @@
     - [ferrotwin-apps](docs/reference/ferrotwin-apps.md)
     - [ferrotwin-assistant](docs/reference/ferrotwin-assistant.md)
     - [ferrotwin-auth](docs/reference/ferrotwin-auth.md)
+    - [ferrotwin-auth-google](docs/reference/ferrotwin-auth-google.md)
     - [ferrotwin-background](docs/reference/ferrotwin-background.md)
     - [ferrotwin-biometrics](docs/reference/ferrotwin-biometrics.md)
     - [ferrotwin-installer](docs/reference/ferrotwin-installer.md)
