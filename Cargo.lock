@@ -870,6 +870,7 @@ dependencies = [
  "ferrotwin",
  "ferrotwin-apps",
  "ferrotwin-auth",
+ "ferrotwin-auth-apple",
  "ferrotwin-auth-google",
  "ferrotwin-background",
  "ferrotwin-biometrics",
@@ -1736,6 +1737,16 @@ dependencies = [
  "getrandom 0.4.3",
  "log",
  "serde_json",
+ "sha2",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-auth-apple"
+version = "0.6.0"
+dependencies = [
+ "ferrotwin",
+ "log",
  "sha2",
  "uniffi",
 ]

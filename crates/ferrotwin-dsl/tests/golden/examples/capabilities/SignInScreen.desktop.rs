@@ -206,6 +206,39 @@ pub fn __ferrotwin_desktop_capabilities_SignIn() -> ::ferrotwin::desktop::Screen
                     .push(
                         div()
                             .child(
+                                ::ferrotwin::desktop::unsupported(
+                                    "Native(\"TwinAppleButton\")",
+                                    None,
+                                    None,
+                                ),
+                            )
+                            .w_full()
+                            .into_any_element(),
+                    );
+                children
+                    .push(
+                        {
+                            let model = model.clone();
+                            ui.button(
+                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                    "auth-apple-state",
+                                ),
+                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                    ::std::string::String::from("Still signed in with Apple?"),
+                                ),
+                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                &button_look,
+                                move |_| {
+                                    model.ask_apple();
+                                },
+                            )
+                        }
+                            .into_any_element(),
+                    );
+                children
+                    .push(
+                        div()
+                            .child(
                                 ::ferrotwin::__private::ViewText::view_text(&model.status()),
                             )
                             .text_size(px(16f32))

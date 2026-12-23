@@ -1,6 +1,7 @@
 # The capabilities example: ferrotwin-contacts, ferrotwin-photos, ferrotwin-haptics, ferrotwin-posthog,
 # ferrotwin-share, ferrotwin-secure, ferrotwin-location, ferrotwin-web, ferrotwin-background,
-# ferrotwin-push, ferrotwin-biometrics, ferrotwin-auth and ferrotwin-auth-google, one button each, and what each answered.
+# ferrotwin-push, ferrotwin-biometrics, ferrotwin-auth, ferrotwin-auth-google and ferrotwin-auth-apple, one button
+# each, and what each answered.
 # flows/ drives the real adapters on a phone.
 
 [app]

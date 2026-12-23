@@ -221,6 +221,20 @@ fun SignInScreen(modifier: Modifier = Modifier, store: SignInStore = SignInStore
                 Text("Sign out of Google")
             }
         }
+        TwinAppleButton(
+            tap = { store.model.signInWithApple() },
+            words = "continue",
+            height = 48.0,
+            radius = 24.0,
+            color = "auto",
+            modifier = Modifier.fillMaxWidth().testTag("auth-apple"),
+        )
+        TextButton(
+            onClick = { store.model.askApple() },
+            modifier = Modifier.testTag("auth-apple-state"),
+        ) {
+            Text("Still signed in with Apple?")
+        }
         Text(
             text = store.status,
             style = MaterialTheme.typography.bodyLarge,

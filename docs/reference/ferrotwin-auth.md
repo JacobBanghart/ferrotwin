@@ -6,7 +6,7 @@ the app can't look into. The app gets tokens. iOS: `ASWebAuthenticationSession`.
 or a Custom Tab where the browser has none. The app has no Kotlin or Swift for it.
 
 For Google there's [ferrotwin-auth-google](ferrotwin-auth-google.md), with Android's own account sheet.
-Sign in with Apple isn't here yet (#69).
+For Apple there's [ferrotwin-auth-apple](ferrotwin-auth-apple.md), with iOS's.
 
 ## Setting it up
 

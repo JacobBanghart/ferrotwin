@@ -9,9 +9,14 @@ platform trait cross UniFFI, and what's for Google and Apple (their requests, cr
 **Google is built** but for the GoogleSignIn SDK on iOS, as a crate of its own, ferrotwin-auth-google
 (#68); docs/reference/ferrotwin-auth-google.md is what it does. A crate, not a part of ferrotwin-auth:
 an app with only its own server then has none of Google's libraries (Kotlin has no `#if` to leave
-them out by). Apple's can be one too, whose entitlement comes only to the apps that have it. The ID
-token's audience on iOS is the iOS client: Google documents no `audience` parameter, though its SDK
-sends one.
+them out by). The ID token's audience on iOS is the iOS client: Google documents no `audience`
+parameter, though its SDK sends one.
+
+**Apple is built**, as a crate of its own too, ferrotwin-auth-apple (#69), whose entitlement comes only to
+the apps that have it; docs/reference/ferrotwin-auth-apple.md is what it does. It has its own `AppleError`
+and doesn't depend on ferrotwin-auth, which would ask an app with only Apple's sign-in for a redirect
+scheme. Beyond what's below: the given and family names apart, `Transferred`, and Apple's button as a
+view, which the app would otherwise write Swift for.
 
 **Size:** L, in three parts: OIDC/OAuth core (M), Google (M), Sign in with Apple (S).
 **Depends on**, all built: ferrotwin-http (the token requests), G2 (Apple's entitlement; #69 needs it
@@ -226,10 +231,8 @@ Tokens are the app's to keep: the reference page shows `ferrotwin_secure::set_st
 
 - Android: `INTERNET` (the runtime's app has it; declare it anyway), `<queries>` (above), the
   fallback redirect activity, placeholder `ferrotwinAuthScheme` from `[auth] redirect-scheme`.
-- iOS: G2's `com.apple.developer.applesignin`, only when Apple is used. That means the entitlement
-  is per app, not per capability, and G2's `{ setting = … }` is required of every app
-  that has the capability: this needs one written only when the app asks
-  (`[auth] apple = true`).
+- iOS: G2's `com.apple.developer.applesignin`, only when Apple is used: a crate of its own
+  has it (above).
 - **App Store 4.8 (Login Services):** an app that offers a third-party login for its primary
   account must also offer Sign in with Apple or an equivalent privacy-focused option. Check the
   guideline's current text.

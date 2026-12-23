@@ -1,0 +1,32 @@
+[package]
+name = "ferrotwin-auth-apple"
+description = "Sign in with Apple from Rust: iOS's own sheet, Apple's button, and whether the person has since taken it back"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+log = "0.4"
+# The nonce, as Apple gets it.
+sha2 = "0.11"
+# ferrotwin::task::on_main: answers reach the app on the UI thread, outside any action.
+ferrotwin.workspace = true
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "auth-apple"
+# On Android only the button's place, which is empty: a screen has the same views on both.
+android-namespace = "dev.ferrotwin.auth.apple"
+android-compose = true
+android-views = ["TwinAppleButton"]
+ios-install = "TwinAuthApple.install"
+ios-frameworks = ["AuthenticationServices"]
+ios-views = ["TwinAppleButton"]
+# The App ID needs Sign in with Apple too, in Apple's developer portal. A crate of its own, so that
+# an app without it doesn't ask for this.
+ios-entitlements = { "com.apple.developer.applesignin" = ["Default"] }
+
+[lints]
+workspace = true

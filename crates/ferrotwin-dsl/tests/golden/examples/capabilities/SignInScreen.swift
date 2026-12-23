@@ -112,6 +112,17 @@ struct SignInScreen: View {
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("auth-google-out")
             }
+            TwinAppleButton(tap: { store.model.signInWithApple() }, words: "continue", height: 48, radius: 24, color: "auto")
+                .accessibilityIdentifier("auth-apple")
+            Button {
+                store.model.askApple()
+            } label: {
+                Text("Still signed in with Apple?")
+                    .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                    .frame(minWidth: 58, minHeight: 40)
+            }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("auth-apple-state")
             Text(store.status)
                 .accessibilityIdentifier("auth-status")
             Text(store.answersLine)
