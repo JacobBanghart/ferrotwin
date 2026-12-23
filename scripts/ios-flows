@@ -9,6 +9,10 @@
 #   scripts/ios-flows <app> [flow...]   flows by name (examples/<app>/flows/<flow>.yaml); with
 #                                       none named, every top-level one there that no script drives
 #
+# SHARD=<n>/<of> runs only every <of>th of them, from the <n>th: CI splits an app with many over
+# several jobs. FLOW_LIMIT (default 600) is how many seconds one Maestro command may take: it can hang
+# with its driver gone, for good, and is ended then, so the flow fails and gets its second try.
+#
 # OUT (default target/ios-flows/<app's name>), MAESTRO (default: `mise exec maestro@cli-2.11.0 --
 # maestro`, the version docs/contributing/capabilities.md names), DEVICE (a simulator's UDID). A
 # flow driven by a script beside it (background-*.yaml by background.sh, web-view*.yaml by
@@ -24,6 +28,7 @@ out="${OUT:-target/ios-flows/$(basename "$app")}"
 mkdir -p "$out"
 given="${MAESTRO:-}"
 if [ -n "${given// /}" ]; then read -r -a maestro <<<"$given"; else maestro=(mise exec maestro@cli-2.11.0 -- maestro); fi
+maestro=("$(dirname "$0")/limited" "${FLOW_LIMIT:-600}" "${maestro[@]}")
 
 flows=("$@")
 if [ ${#flows[@]} -eq 0 ]; then
@@ -42,6 +47,14 @@ if [ ${#flows[@]} -eq 0 ]; then
   done
 fi
 [ ${#flows[@]} -gt 0 ] || { echo "ios-flows: no flows to run in $flows_dir" >&2; exit 2; }
+if [ -n "${SHARD:-}" ]; then
+  [[ "$SHARD" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] ||
+    { echo "ios-flows: SHARD=$SHARD isn't <n>/<of>, like 1/2" >&2; exit 2; }
+  mine=()
+  for ((i = BASH_REMATCH[1] - 1; i < ${#flows[@]}; i += BASH_REMATCH[2])); do mine+=("${flows[i]}"); done
+  [ ${#mine[@]} -gt 0 ] || { echo "ios-flows: no flows in shard $SHARD of ${#flows[@]}" >&2; exit 2; }
+  flows=("${mine[@]}")
+fi
 for flow in "${flows[@]}"; do
   [ -e "$flows_dir/$flow.yaml" ] || grep -qs '^# ios-flows: runs this' "$flows_dir/$flow.sh" ||
     { echo "ios-flows: no flow $flow for iOS in $flows_dir" >&2; exit 2; }
@@ -96,7 +109,18 @@ echo "ios-flows: $id ($built) on $udid" >&2
 # Maestro's driver (an XCTest runner) is installed on the simulator the first time, which on a cold
 # CI runner takes minutes: started once here, with time for it, so no flow's time goes to it.
 export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT:-300000}"
-"${maestro[@]}" --device "$udid" hierarchy >/dev/null 2>"$out/driver.txt" || { cat "$out/driver.txt" >&2; exit 1; }
+start_driver() { "${maestro[@]}" --device "$udid" hierarchy >/dev/null 2>"$out/driver.txt"; }
+# What's left of a driver that failed or was ended would be in the next one's way: a new one then.
+stop_driver() {
+  local i
+  pkill -f maestro-driver-ios || return 0
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    pgrep -f maestro-driver-ios >/dev/null || return 0
+    sleep 1
+  done
+  pkill -9 -f maestro-driver-ios || true
+}
+start_driver || { cat "$out/driver.txt" >&2; stop_driver; start_driver; } || { cat "$out/driver.txt" >&2; exit 1; }
 
 table="$out/results.md"
 printf '| flow | result | seconds |\n|---|---|---|\n' >"$table"
@@ -112,7 +136,12 @@ run_flow() {
     "${maestro[@]}" --device "$udid" test -e OUT="$out/$2" --debug-output "$out/$2-debug" --flatten-debug-output \
       "$flows_dir/$1.yaml" >"$out/$2.txt" 2>&1 && return
   fi
-  "${maestro[@]}" --device "$udid" hierarchy >"$out/$2-hierarchy.json" 2>/dev/null || true
+  # Not for long: with its driver gone this is what hangs.
+  "$(dirname "$0")/limited" 90 "${maestro[@]:2}" --device "$udid" hierarchy >"$out/$2-hierarchy.json" 2>/dev/null || true
+  stop_driver
+  # A system prompt it left on screen outlives the app, and would be over the next try and the flows
+  # after it: SpringBoard starts again without it.
+  xcrun simctl spawn "$udid" launchctl kickstart -k system/com.apple.SpringBoard >/dev/null 2>&1 || true
   return 1
 }
 for flow in "${flows[@]}"; do

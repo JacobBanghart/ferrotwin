@@ -1,4 +1,4 @@
-# ferrotwin's iOS CI: scripts/verify ios, one app per job (each example, the capabilities example
+# ferrotwin's iOS CI: scripts/verify ios, an app per job, or two for one with many flows (each example, the capabilities example
 # again with ferrotwin-push's `ios-fcm`, and `ferrotwin new`'s starter), on GitHub's macOS runners
 # (free for a public repository). Each app is generated, its static libraries built for device and
 # simulator, its XcodeGen project made, and the app built for the simulator (no signing), then its
@@ -44,7 +44,7 @@ jobs:
     # the one building. A newer push to a PR cancels the older run; main's runs all finish (a
     # release checks main's).
     concurrency:
-      group: ios-${{ github.ref }}-${{ matrix.app }}
+      group: ios-${{ github.ref }}-${{ matrix.app }}-${{ matrix.shard }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: macos-26
     timeout-minutes: 90
@@ -52,11 +52,14 @@ jobs:
       fail-fast: false
       matrix:
         # Not driver and voice: Android-only apps (scripts/verify ios skips them too).
-        app: [biglist, capabilities, feed, gallery, navigation, notes, starter]
+        app: [biglist, feed, gallery, navigation, notes, starter]
         # Each app runs all of its flows on the iOS simulator but background-*.yaml and
         # web-view*.yaml (driven by adb, Android only). An `include` with `flows:` would list
         # an app's instead (`none` for none).
         include:
+          # More flows than fit in one job's time: half of them each.
+          - { app: capabilities, shard: 1/2 }
+          - { app: capabilities, shard: 2/2 }
           # The capabilities example with ferrotwin-push's `ios-fcm`: nothing else compiles that Swift.
           - { app: fcm, flows: push }
     env:
@@ -72,7 +75,8 @@ jobs:
         with:
           key: "ios-${{ matrix.app == 'fcm' && 'capabilities' || matrix.app }}"
           # Saved from main only: a PR's runs would fill the cache with keys main's never use.
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.app != 'fcm' }}
+          # Once for each key: capabilities' two jobs share one.
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.app != 'fcm' && matrix.shard != '2/2' }}
       - run: xcodebuild -version
       # `ferrotwin new`'s app, made from this checkout with its lock file (as scripts/verify). The
       # cache restores target/, so a starter from an earlier run may be there: made again, its own
@@ -112,13 +116,13 @@ jobs:
       - name: Flows on the simulator
         if: matrix.flows != 'none' && hashFiles(format('{0}/flows/*.yaml', env.APP)) != ''
         timeout-minutes: 60
-        env: { MISE_DISABLE_TOOLS: "android-sdk,cargo:cargo-ndk" }
+        env: { MISE_DISABLE_TOOLS: "android-sdk,cargo:cargo-ndk", SHARD: "${{ matrix.shard }}" }
         run: scripts/ios-flows "$APP" ${{ matrix.flows }}
       # Always: a flow that passed on retry left its first attempt's output there too.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-flows-${{ matrix.app }}
+          name: ios-flows-${{ matrix.app }}${{ matrix.shard && format('-{0}', strategy.job-index) || '' }}
           path: target/ios-flows/
           if-no-files-found: ignore
           retention-days: 14
