@@ -17,7 +17,9 @@ ferrotwin.workspace = true
 # Kotlin and Swift adapters, and flows/ drives them on a phone.
 ferrotwin-auth.workspace = true
 ferrotwin-auth-apple = { path = "../../crates/ferrotwin-auth-apple" }
-ferrotwin-auth-google = { path = "../../crates/ferrotwin-auth-google" }
+# With Google's SDK on iOS, so its Swift is compiled and tried somewhere. The way without it is
+# ferrotwin-auth's, which "Sign in" tries.
+ferrotwin-auth-google = { path = "../../crates/ferrotwin-auth-google", features = ["ios-sdk"] }
 ferrotwin-background = { path = "../../crates/ferrotwin-background" }
 ferrotwin-biometrics = { path = "../../crates/ferrotwin-biometrics" }
 ferrotwin-contacts = { path = "../../crates/ferrotwin-contacts" }

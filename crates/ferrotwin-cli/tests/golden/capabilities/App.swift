@@ -11,6 +11,7 @@ struct TwinApp: App {
         TwinDialogs.install()
         TwinAuth.install()
         TwinAuthApple.install()
+        TwinAuthGoogle.install()
         TwinBackground.install()
         TwinBiometrics.install()
         TwinContacts.install()

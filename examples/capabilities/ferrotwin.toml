@@ -48,6 +48,11 @@ face-id-reason = "This example shows how Unlock ends when it's you."
 # Where the sign-in page sends the browser back to: the scheme of the redirect URI (src/lib.rs).
 redirect-scheme = "dev.ferrotwin.capabilities"
 
+[auth-google]
+# The iOS client's "iOS URL scheme" in the Google Cloud console: its ID backwards. This one is made up,
+# as the client is (src/lib.rs).
+ios-url-scheme = "com.googleusercontent.apps.000000000000-ios"
+
 [push]
 # A Firebase project of your own, for a push to reach this example on Android (the values are in the
 # project's settings, none of them secret). These are made up: Register says it's not set up.

@@ -1,5 +1,5 @@
 # Signing in with Google (ferrotwin-auth-google), as far as it goes without a Google Cloud project of
-# one's own: Google's page on iOS, which doesn't know the made-up client; on Android, on a phone with
+# one's own: Google's page on iOS, by way of its SDK (`ios-sdk`), which doesn't know the made-up client; on Android, on a phone with
 # no Google account, the system's screens for adding one, or with older Google Play services an
 # answer at once. Needs the network.
 appId: dev.ferrotwin.capabilities

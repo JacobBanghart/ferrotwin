@@ -124,7 +124,7 @@ D11c: pixel parity stays the goal for the ported app (default). D13b: the app's 
 | K1 | Remote push: APNs on iOS and FCM on Android, or FCM on both | decided (2026-12-22) | APNs and FCM: no SDK on iOS. FCM on iOS later, as an opt-in, so an app whose server speaks only FCM isn't left out (#67). |
 | K2 | Maps: MapKit and Google Maps, or MapLibre on both | decided (2026-12-22) | MapKit on iOS, Google Maps on Android. |
 | K3 | Biometrics, Android's prompt: androidx.biometric, or the framework's | decided (2026-12-22) | androidx.biometric. From 1.4 it prompts from a `ComponentActivity`, so every app's activity stays as it is, and there's no G7. |
-| K4 | Google sign-in on iOS: OIDC in the system's browser sheet, or the GoogleSignIn SDK | decided (2026-12-22) | Both: OIDC is the default, the SDK an opt-in after it (#68). |
+| K4 | Google sign-in on iOS: OIDC in the system's browser sheet, or the GoogleSignIn SDK | decided (2026-12-22) | Both: OIDC is the default, the SDK an opt-in (`ios-sdk`, #68). |
 | K5 | Sign-in: OIDC first, or with Google and Apple at once | decided (2026-12-22) | OIDC first (#20), then Google (#68) and Apple (#69). |
 
 ## Landing
@@ -141,8 +141,8 @@ That app, a production app ported from Kotlin Multiplatform, proved them; it has
 repository since 2026-11-07 (M3), and what's below about it is about that app. The decisions above are
 built, except:
 
-- **K2 and half of K4:** maps and the GoogleSignIn SDK opt-in (docs/contributing/README.md). Push (K1,
-  APNs and FCM), biometrics (K3), and sign-in with OIDC, Google and Apple (K5) are built.
+- **K2:** maps (docs/contributing/README.md). Push (K1, APNs and FCM), biometrics (K3), and sign-in
+  with OIDC, Google (K4, both ways) and Apple (K5) are built.
 - **D9 differs:** elements take the attributes in the table for what they have, not all of them.
   Button and Toggle are native, so they take size, margin and opacity; Spacer takes `size` and `id`;
   `frame:` is on eight elements. `docs/reference/elements.md` lists each.
