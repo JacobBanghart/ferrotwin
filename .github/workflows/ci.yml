@@ -110,5 +110,9 @@ jobs:
           sdk="$(mise where android-sdk)"
           echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$sdk/ndk/29.0.14206865" >> "$GITHUB_ENV"
+      # Maven Central now and then turns GitHub's shared addresses away.
+      - name: Google's mirror of Maven Central
+        if: runner.environment == 'github-hosted'
+        run: install -D .github/gradle/central-mirror.gradle ~/.gradle/init.d/central-mirror.gradle
       - run: cargo run -q --locked -p ferrotwin-cli -- doctor --app examples/gallery
       - run: scripts/verify android
