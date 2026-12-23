@@ -4,13 +4,25 @@ appId: dev.ferrotwin.navigation
 ---
 - launchApp:
     clearState: true
+# A prompt an earlier attempt left on screen (below) would be answered in place of this one's.
+- runFlow:
+    when:
+      platform: iOS
+      visible: "Open in .*"
+    commands:
+      - tapOn: "Cancel"
 - stopApp
 - openLink: "twinnav://person/3"
-# iOS asks before another app opens a link of the app's scheme (not with the app in front).
+# iOS asks before another app opens a link of the app's scheme (not with the app in front). On a
+# slow simulator the prompt takes longer than a tap waits.
 - runFlow:
     when:
       platform: iOS
     commands:
+      - extendedWaitUntil:
+          visible: "Open"
+          timeout: 60000
+          optional: true
       - tapOn:
           text: "Open"
           optional: true
