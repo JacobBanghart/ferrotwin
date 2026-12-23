@@ -142,8 +142,8 @@ its own.
 
 The app gets the person's name, email address, picture and account ID: the privacy label and the Data
 safety entry say so if they're kept. **Apple asks an app that has Google's sign-in for its accounts to
-offer an equivalent that shares less**, such as Sign in with Apple (App Store Review Guideline 4.8). Both
-stores ask any app with accounts to let people delete theirs in it, and Google Play for a web page
+offer an equivalent that shares less**, such as
+[Sign in with Apple](ferrotwin-auth-apple.md) (App Store Review Guideline 4.8). Both stores ask any app with accounts to let people delete theirs in it, and Google Play for a web page
 that does it too, which its Data safety form links to.
 
 ## Testing an app that uses it

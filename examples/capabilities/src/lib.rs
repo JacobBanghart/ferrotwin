@@ -6,6 +6,7 @@
 //! on a phone.
 
 use ferrotwin_auth::{AuthError, AuthTokens};
+use ferrotwin_auth_apple::{AppleCredential, AppleError, AppleRequest, AppleState};
 use ferrotwin_auth_google::{GoogleCredential, GoogleRequest};
 use ferrotwin_background::{BackgroundError, BackgroundJob, BackgroundOutcome, BackgroundRun};
 use ferrotwin_biometrics::{BiometricError, BiometricRequest};
@@ -195,6 +196,8 @@ pub fn start() {
     ferrotwin_push::on_token(|token| PushModel::shared().update(|s| s.token = token_line(&token)));
     ferrotwin_push::on_opened(push_opened);
     ferrotwin_push::on_message(push_received);
+    // Someone took it back, it doesn't say who.
+    ferrotwin_auth_apple::on_revoked(|| SignInModel::shared().update(|s| s.ask_apple()));
     // The web view's page, which waits for the view to show.
     ferrotwin_web::configure(WEB_VIEW, WebSettings { bridge_origins: vec![WEB_ORIGIN.into()], ..WebSettings::default() });
     ferrotwin_web::on_event(WEB_VIEW, web_view_event);
@@ -770,6 +773,14 @@ pub fn google_line(result: &Result<GoogleCredential, AuthError>) -> String {
     }
 }
 
+/// How signing in with Apple ended, on the screen. The name comes only the first time.
+pub fn apple_line(result: &Result<AppleCredential, AppleError>) -> String {
+    match result {
+        Ok(who) => format!("Apple says {}", who.full_name.as_ref().or(who.email.as_ref()).unwrap_or(&who.user)),
+        Err(e) => format!("Not signed in: {e}"),
+    }
+}
+
 /// How a sign-in or a refresh ended, on the screen.
 pub fn sign_in_line(result: &Result<AuthTokens, AuthError>) -> String {
     match result {
@@ -782,7 +793,7 @@ pub fn sign_in_line(result: &Result<AuthTokens, AuthError>) -> String {
 }
 
 ferrotwin::screen! {
-    /// Signing in on a server's own page, and a new access token without it; and with Google.
+    /// Signing in on a server's own page, and a new access token without it; with Google; and with Apple.
     pub struct SignIn {
         status: String,
         asked: u32,
@@ -790,6 +801,8 @@ ferrotwin::screen! {
         answers: u32,
         /// For Refresh. An app keeps it in ferrotwin-secure; this one forgets it.
         refresh_token: Option<String>,
+        /// Whom Apple said it was, to ask about later. An app keeps it in ferrotwin-secure.
+        apple_user: Option<String>,
     }
 
     impl SignIn {
@@ -825,6 +838,37 @@ ferrotwin::screen! {
         fn sign_out_of_google(&mut self) {
             ferrotwin_auth_google::sign_out();
             self.status = "Signed out of Google".into();
+        }
+
+        fn sign_in_with_apple(&mut self) {
+            self.asking();
+            ferrotwin_auth_apple::sign_in(&AppleRequest::default(), |result| {
+                SignInModel::shared().update(|s| {
+                    s.status = apple_line(&result);
+                    s.answers += 1;
+                    if let Ok(who) = result {
+                        s.apple_user = Some(who.user);
+                    }
+                });
+            });
+        }
+
+        /// As an app would when it starts. Before anyone has signed in, it's about someone made up.
+        fn ask_apple(&mut self) {
+            self.asking();
+            let user = self.apple_user.clone().unwrap_or_else(|| "000000.nobody.0000".into());
+            ferrotwin_auth_apple::state(&user, |state| {
+                SignInModel::shared().update(|s| {
+                    s.status = format!("With Apple: {}", match state {
+                        AppleState::Authorized => "still signed in",
+                        AppleState::Revoked => "taken back",
+                        AppleState::NotFound => "nobody we know",
+                        AppleState::Transferred => "the app has moved",
+                        AppleState::Unavailable => "can't tell",
+                    });
+                    s.answers += 1;
+                });
+            });
         }
 
         fn refresh(&mut self) {
@@ -864,6 +908,9 @@ ferrotwin::screen! {
                 Button("Sign in with Google", action: sign_in_with_google, style: plain, id: "auth-google")
                 Button("Sign out of Google", action: sign_out_of_google, style: plain, id: "auth-google-out")
             }
+            // Apple's own button; nothing on Android.
+            Native("TwinAppleButton", tap: sign_in_with_apple, words: "continue", height: 48, radius: 24, color: "auto", id: "auth-apple")
+            Button("Still signed in with Apple?", action: ask_apple, style: plain, id: "auth-apple-state")
             Text(status, id: "auth-status")
             Text(answers_line, id: "auth-answers")
         }

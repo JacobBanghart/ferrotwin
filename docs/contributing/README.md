@@ -26,7 +26,7 @@ posthog). These pages are for building the next ones without having to ask how.
 | Secure storage | [secure-storage.md](capabilities/secure-storage.md) | M | **Done**: ferrotwin-secure (#17) |
 | Biometrics | [biometrics.md](capabilities/biometrics.md) | S–M | **Done**: ferrotwin-biometrics (#18) |
 | Location | [location.md](capabilities/location.md) | M (foreground), L (background) | **Done** (foreground): ferrotwin-location (#19); nothing more for background (G1 is done) |
-| Sign-in (OIDC, Google, Apple) | [sign-in.md](capabilities/sign-in.md) | L (M + M + S) | OIDC **done**: ferrotwin-auth (#20). Google **done** but for the GoogleSignIn SDK on iOS: ferrotwin-auth-google (#68). Apple (#69): an entitlement an app can leave out |
+| Sign-in (OIDC, Google, Apple) | [sign-in.md](capabilities/sign-in.md) | L (M + M + S) | OIDC **done**: ferrotwin-auth (#20). Google **done** but for the GoogleSignIn SDK on iOS: ferrotwin-auth-google (#68). Apple **done**: ferrotwin-auth-apple (#69) |
 | Web view and in-app browser | [web-view.md](capabilities/web-view.md) | S + M | **Done**: ferrotwin-web's in-app browser and embedded view (#21) |
 | Background work | [background-work.md](capabilities/background-work.md) | M | **Done** (Android run on the emulator; iOS checked by swift-check-linux, not yet on a device): ferrotwin-background (#22) |
 | Remote push | [remote-push.md](capabilities/remote-push.md) | L | **Done** (messages faked on the emulator and the simulator; not yet sent through FCM or APNs): ferrotwin-push (#23) |
@@ -47,7 +47,7 @@ need, then what waits on CLI work or accounts.
    keep a secret somewhere.
 3. **Biometrics.** Small: androidx.biometric on Android (K3). Done (#18).
 4. **Location (foreground).** No CLI change, and maps uses it.
-5. **Sign-in**: OIDC first (done, #20), then Google (#68: done but for the SDK opt-in), then Apple (#69).
+5. **Sign-in**: OIDC first (done, #20), then Google (#68: done but for the SDK opt-in), then Apple (done, #69).
    Most apps with accounts need it.
 6. **Web view**: the in-app browser first (S), then the embedded view.
 7. **Background work.**

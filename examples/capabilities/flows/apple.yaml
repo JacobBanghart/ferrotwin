@@ -1,0 +1,56 @@
+# Signing in with Apple (ferrotwin-auth-apple), as far as it goes on a simulator with no Apple Account:
+# iOS says so itself, and the app hears that nobody signed in. Android has no Sign in with Apple: no
+# button, and nothing to tell about an account.
+appId: dev.ferrotwin.capabilities
+---
+- runFlow: subflows/open-sign-in.yaml
+- tapOn:
+    id: auth-apple-state
+- extendedWaitUntil:
+    visible:
+      id: auth-answers
+      text: Asked ×1, answered ×1
+    timeout: 30000
+- takeScreenshot: ${OUT}-state
+# On iOS an error, with no account on the phone, whose state would read as "taken back".
+- assertVisible:
+    id: auth-status
+    text: "With Apple: can't tell"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertNotVisible:
+          id: auth-apple
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: auth-apple
+      - extendedWaitUntil:
+          visible: "Close|Cancel"
+          timeout: 60000
+      - takeScreenshot: ${OUT}-sheet
+      - tapOn: "Close|Cancel"
+      - extendedWaitUntil:
+          visible:
+            id: auth-answers
+            text: Asked ×2, answered ×2
+          timeout: 60000
+      - assertVisible:
+          id: auth-status
+          text: "Not signed in: (cancelled|signing in failed: .*)"
+      - takeScreenshot: ${OUT}-end
+      # And again: the first one is over.
+      - tapOn:
+          id: auth-apple
+      - extendedWaitUntil:
+          visible: "Close|Cancel"
+          timeout: 60000
+      - tapOn: "Close|Cancel"
+      - extendedWaitUntil:
+          visible:
+            id: auth-answers
+            text: Asked ×3, answered ×3
+          timeout: 60000

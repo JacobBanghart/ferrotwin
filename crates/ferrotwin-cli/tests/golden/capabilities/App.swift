@@ -10,6 +10,7 @@ struct TwinApp: App {
         TwinPlatform.start(backup: false)
         TwinDialogs.install()
         TwinAuth.install()
+        TwinAuthApple.install()
         TwinBackground.install()
         TwinBiometrics.install()
         TwinContacts.install()

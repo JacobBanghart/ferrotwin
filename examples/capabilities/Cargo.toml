@@ -16,6 +16,7 @@ ferrotwin.workspace = true
 # The capabilities no other example installs: with them here, scripts/verify compiles their
 # Kotlin and Swift adapters, and flows/ drives them on a phone.
 ferrotwin-auth.workspace = true
+ferrotwin-auth-apple = { path = "../../crates/ferrotwin-auth-apple" }
 ferrotwin-auth-google = { path = "../../crates/ferrotwin-auth-google" }
 ferrotwin-background = { path = "../../crates/ferrotwin-background" }
 ferrotwin-biometrics = { path = "../../crates/ferrotwin-biometrics" }

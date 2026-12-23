@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use capabilities::{CapabilitiesModel, LockModel, Push, PushModel, SignInModel};
 use ferrotwin_auth::{AuthError, AuthPlatform};
+use ferrotwin_auth_apple::{AppleCredential, AppleError, ApplePlatform, AppleState};
 use ferrotwin_auth_google::{GoogleFailure, GooglePlatform, GoogleRequest};
 use ferrotwin_background::{BackgroundError, BackgroundJob, BackgroundOutcome, BackgroundPlatform};
 use ferrotwin_biometrics::{BiometricAvailability, BiometricError, BiometricKind, BiometricRequest, BiometricsPlatform};
@@ -53,6 +54,8 @@ struct Phone {
     sign_ins: Mutex<Vec<(u64, String, bool)>>,
     /// Each sheet of Google accounts shown.
     google_sheets: Mutex<Vec<u64>>,
+    apple_sheets: Mutex<Vec<u64>>,
+    apple_states: Mutex<Vec<(u64, String)>>,
     /// Each form the token endpoint got.
     token_requests: Mutex<Vec<String>>,
 }
@@ -61,6 +64,16 @@ impl AuthPlatform for Phone {
     fn browse(&self, id: u64, url: String, callback_scheme: String, ephemeral: bool) {
         assert_eq!(callback_scheme, "dev.ferrotwin.capabilities");
         self.sign_ins.lock().unwrap().push((id, url, ephemeral));
+    }
+}
+
+impl ApplePlatform for Phone {
+    fn sign_in(&self, id: u64, email: bool, full_name: bool, hashed_nonce: Option<String>) {
+        assert!(email && full_name && hashed_nonce.is_none());
+        self.apple_sheets.lock().unwrap().push(id);
+    }
+    fn state(&self, id: u64, user: String) {
+        self.apple_states.lock().unwrap().push((id, user));
     }
 }
 
@@ -263,6 +276,7 @@ fn phone() -> Arc<Phone> {
     let phone = Arc::new(Phone::default());
     ferrotwin_auth::install_auth_platform(phone.clone());
     ferrotwin_auth_google::install_google_platform(phone.clone());
+    ferrotwin_auth_apple::install_apple_platform(phone.clone());
     ferrotwin_http::install_http_platform(phone.clone());
     ferrotwin_http::set_backend(ferrotwin_http::Backend::Platform);
     ferrotwin_biometrics::install_biometrics_platform(phone.clone());
@@ -621,7 +635,7 @@ fn a_prompt_unlocks_and_a_cancelled_one_stays_locked() {
 }
 
 #[test]
-fn a_sign_in_gets_tokens_and_refreshes_them_and_google_says_who() {
+fn a_sign_in_gets_tokens_and_refreshes_them_and_google_and_apple_say_who() {
     let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
     let phone = phone();
     let screen = SignInModel::shared();
@@ -685,4 +699,43 @@ fn a_sign_in_gets_tokens_and_refreshes_them_and_google_says_who() {
     assert_eq!(screen.status(), "Google says Ada");
     screen.sign_out_of_google();
     assert!(phone.google_sheets.lock().unwrap().is_empty());
+
+    // With Apple, which knows nobody at first; then whether they've taken it back.
+    let asked = |count: usize| phone.apple_states.lock().unwrap()[count - 1].clone();
+    screen.ask_apple();
+    assert_eq!(asked(1).1, "000000.nobody.0000");
+    ferrotwin_auth_apple::apple_state_is(asked(1).0, AppleState::NotFound);
+    answered(8);
+    assert_eq!(screen.status(), "With Apple: nobody we know");
+    let sheet = |count: usize| phone.apple_sheets.lock().unwrap()[count - 1];
+    screen.sign_in_with_apple();
+    ferrotwin_auth_apple::apple_failed(sheet(1), AppleError::Cancelled);
+    answered(9);
+    assert_eq!(screen.status(), "Not signed in: cancelled");
+    screen.sign_in_with_apple();
+    let ada = AppleCredential {
+        user: "001.ada".into(),
+        identity_token: "token".into(),
+        authorization_code: "code".into(),
+        email: None,
+        given_name: Some("Ada".into()),
+        family_name: None,
+        full_name: Some("Ada".into()),
+    };
+    ferrotwin_auth_apple::apple_signed_in(sheet(2), ada);
+    answered(10);
+    assert_eq!(screen.status(), "Apple says Ada");
+    screen.ask_apple();
+    assert_eq!(asked(2).1, "001.ada");
+    ferrotwin_auth_apple::apple_state_is(asked(2).0, AppleState::Revoked);
+    answered(11);
+    assert_eq!(screen.status(), "With Apple: taken back");
+
+    // Told by the phone, it asks again.
+    capabilities::start();
+    ferrotwin_auth_apple::apple_revoked();
+    ferrotwin::task::settle();
+    ferrotwin_auth_apple::apple_state_is(asked(3).0, AppleState::Authorized);
+    answered(12);
+    assert_eq!(screen.status(), "With Apple: still signed in");
 }

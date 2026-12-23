@@ -23,7 +23,23 @@ appId: dev.ferrotwin.capabilities
     when:
       platform: iOS
     commands:
-      - tapOn: Username
+      # Until each has the focus: the page moves as the keyboard comes, so a tap can land on the other
+      # one or on neither.
+      - repeat:
+          times: 5
+          while:
+            notVisible:
+              text: Username
+              focused: true
+          commands:
+            - tapOn: Username
       - inputText: bob
-      - tapOn: Password
+      - repeat:
+          times: 5
+          while:
+            notVisible:
+              text: Password
+              focused: true
+          commands:
+            - tapOn: Password
 - inputText: bob
