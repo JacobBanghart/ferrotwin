@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Runs a command, and ends it if it's still going after so many seconds (it exits with 142 then).
+# macOS has no `timeout`. An alarm set before the command takes this process's place goes off in it.
+#
+#   scripts/limited <seconds> <command> [argument…]
+[[ "${1:-}" =~ ^[1-9][0-9]*$ ]] || { echo "limited: ${1:-nothing} isn't a number of seconds" >&2; exit 2; }
+exec perl -e 'alarm shift; exec { $ARGV[0] } @ARGV or die "limited: $ARGV[0]: $!\n"' -- "$@"

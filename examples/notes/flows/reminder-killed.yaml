@@ -28,14 +28,24 @@ appId: dev.ferrotwin.notes
 - evalScript: ${output.asked = Date.now()}
 - tapOn: "Remind in 10 s"
 # iOS asks now (clearState resets the answer; optional, as a retry after Maestro's driver died
-# once had no prompt).
+# once had no prompt). On a slow simulator the prompt takes longer than a tap waits, and a tap while
+# it's still coming in can be lost: again, for as long as it's there.
 - runFlow:
     when:
       platform: iOS
     commands:
-      - tapOn:
-          text: "Allow"
+      - extendedWaitUntil:
+          visible: "Allow"
+          timeout: 60000
           optional: true
+      - repeat:
+          times: 3
+          while:
+            visible: "Allow"
+          commands:
+            - tapOn:
+                text: "Allow"
+                optional: true
 - runFlow:
     when:
       platform: Android
