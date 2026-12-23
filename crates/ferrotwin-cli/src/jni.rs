@@ -114,7 +114,8 @@ pub fn generate(project: &Project, kotlin_out: &Path) -> Result<(PathBuf, Vec<St
         .packages
         .iter()
         .find(|p| p.name.as_str() == project.package)
-        .map(|p| p.dependencies.iter().map(|d| d.name.clone()).collect())
+        .and_then(|app| metadata.resolve.as_ref()?.nodes.iter().find(|n| n.id == app.id))
+        .map(nameable)
         .unwrap_or_default();
     // The packages in the app: its dependencies' closure (not the rest of a workspace's).
     let mut closure = std::collections::HashSet::new();
@@ -152,7 +153,7 @@ pub fn generate(project: &Project, kotlin_out: &Path) -> Result<(PathBuf, Vec<St
         }
         let screens = uses("ferrotwin") || uses("ferrotwin-macros");
         let app = package.name.as_str() == project.package;
-        if !app && !app_deps.iter().any(|d| d == package.name.as_str()) {
+        if !app && !app_deps.contains(&package.name.replace('-', "_")) {
             indirect.push(package.name.to_string());
         }
         let Some(lib) = package.targets.iter_mut().find(|t| t.is_lib() || t.is_cdylib()) else { continue };
@@ -197,6 +198,13 @@ pub fn generate(project: &Project, kotlin_out: &Path) -> Result<(PathBuf, Vec<St
     packages.sort();
     packages.dedup();
     Ok((scaffolding, packages))
+}
+
+/// The crates the library of `node` can name, as `::name`: not the ones only its tests have, nor one
+/// that's optional and off (it has no edge here), and one it renames by its new name.
+fn nameable(node: &cargo_metadata::Node) -> Vec<String> {
+    let built = node.deps.iter().filter(|d| d.dep_kinds.iter().any(|k| k.kind == cargo_metadata::DependencyKind::Normal));
+    built.map(|d| d.name.replace('-', "_")).collect()
 }
 
 /// The generated scaffolding as the app crate compiles it: its runtime through ferrotwin (the app
@@ -356,6 +364,19 @@ mod tests {
         assert!(!out.contains("screen !"), "{out}");
         let kept = expand_file(Path::new("lib.rs"), "mod contacts;\n", None, false).unwrap();
         assert_eq!(kept.trim(), "mod contacts ;");
+    }
+
+    /// A crate that only the app's tests use, or that it renames, can't be named by its library: the
+    /// error that asks for it under [dependencies] has to come.
+    #[test]
+    fn what_the_library_can_name() {
+        let dep = |name: &str, kind: Option<&str>| serde_json::json!({"name": name, "pkg": name, "dep_kinds": [{"kind": kind, "target": null}]});
+        let node: cargo_metadata::Node = serde_json::from_value(serde_json::json!({
+            "id": "app 1.0.0", "dependencies": [], "features": [],
+            "deps": [dep("ferrotwin_auth", None), dep("ferrotwin_http", Some("dev")), dep("links", None)],
+        }))
+        .unwrap();
+        assert_eq!(nameable(&node), ["ferrotwin_auth", "links"]);
     }
 
     /// The scaffolding as the app compiles it: ferrotwin's runtime path and class cache, the class

@@ -1,0 +1,38 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The token requests (ferrotwin-http). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- From Android 11 an app sees only the apps it declares: the browsers that have Custom Tabs
+         and Auth Tab, and those that open https: links, for the default one and as a last resort. -->
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+    <application>
+        <!-- Under the Custom Tab, where the browser has no Auth Tab: it has the redirect, or knows
+             the person came back without one. -->
+        <activity
+            android:name="dev.ferrotwin.auth.TwinAuthActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- What the browser opens at the redirect: [auth] redirect-scheme. Exported, as the browser
+             is another app; so any app can send one, and its `state` is checked. -->
+        <activity
+            android:name="dev.ferrotwin.auth.TwinAuthRedirectActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${ferrotwinAuthScheme}" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -1,5 +1,11 @@
 # Sign-in: `ferrotwin-auth`
 
+**The OIDC part is built** as ferrotwin-auth (#20); docs/reference/ferrotwin-auth.md is what it does.
+It differs from what's below: `extra` is a list of pairs, `issuer` is kept for the redirect's `iss`,
+the answers are `auth_browsed(id, url)` and `auth_browse_failed(id, error)`, only `AuthError` and the
+platform trait cross UniFFI, and what's for Google and Apple (their requests, credentials and
+`NoAccount`) comes with them, in #68 and #69.
+
 **Size:** L, in three parts: OIDC/OAuth core (M), Google (M), Sign in with Apple (S).
 **Depends on**, all built: ferrotwin-http (the token requests), G2 (Apple's entitlement; #69 needs it
 optional, below), G1 (only for

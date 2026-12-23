@@ -1,9 +1,11 @@
 //! The capabilities example: the phone's address book, photo library and camera, haptics,
 //! analytics, the share sheet, secure storage, location, the in-app browser, background work,
-//! push notifications, biometrics and a web view in the screen, from Rust, one button each, with what
-//! each answered. It's here so that `scripts/verify` compiles every capability's adapters (one no example installs is compiled by nothing), and so
-//! flows/ can drive the real ones on a phone.
+//! push notifications, biometrics, signing in and a web view in the screen, from Rust, one button
+//! each, with what each answered. It's here so that `scripts/verify` compiles every capability's
+//! adapters (one no example installs is compiled by nothing), and so flows/ can drive the real ones
+//! on a phone.
 
+use ferrotwin_auth::{AuthError, AuthTokens};
 use ferrotwin_background::{BackgroundError, BackgroundJob, BackgroundOutcome, BackgroundRun};
 use ferrotwin_biometrics::{BiometricError, BiometricRequest};
 use ferrotwin_contacts::Pick;
@@ -340,6 +342,10 @@ ferrotwin::screen! {
             navigation::push(Push::ROUTE);
         }
 
+        fn open_sign_in(&mut self) {
+            navigation::push(SignIn::ROUTE);
+        }
+
         fn open_lock(&mut self) {
             navigation::push(Lock::ROUTE);
         }
@@ -550,7 +556,10 @@ ferrotwin::screen! {
                 Button("Biometrics", action: open_lock, style: plain, id: "caps-lock")
             }
             Text(haptic, id: "caps-haptic")
-            Button("Send an event", action: track, id: "caps-track")
+            Row(gap: 8) {
+                Button("Send an event", action: track, id: "caps-track")
+                Button("Sign in", action: open_sign_in, style: plain, id: "caps-sign-in")
+            }
             Text(analytics, id: "caps-analytics")
             Row(gap: 8) {
                 Button("Share text", action: share_text, id: "caps-share-text")
@@ -738,4 +747,102 @@ ferrotwin::screen! {
             Text(answers_line, id: "bio-answers")
         }
     }
+}
+
+/// A public OpenID Connect server for trying sign-ins out, and its client for apps: any redirect
+/// URI, and refresh tokens that work once. Its sign-in page says who can sign in.
+pub const ISSUER: &str = "https://demo.duendesoftware.com";
+const CLIENT: &str = "interactive.public";
+/// The scheme is ferrotwin.toml's `[auth] redirect-scheme`.
+const SIGNED_IN: &str = "dev.ferrotwin.capabilities:/signed-in";
+
+/// How a sign-in or a refresh ended, on the screen.
+pub fn sign_in_line(result: &Result<AuthTokens, AuthError>) -> String {
+    match result {
+        Ok(tokens) => {
+            let has = |there: bool| if there { "yes" } else { "no" };
+            format!("Signed in (ID token: {}, refresh token: {})", has(tokens.id_token.is_some()), has(tokens.refresh_token.is_some()))
+        }
+        Err(e) => format!("Not signed in: {e}"),
+    }
+}
+
+ferrotwin::screen! {
+    /// Signing in on a server's own page, and a new access token without it.
+    pub struct SignIn {
+        status: String,
+        asked: u32,
+        /// One for each time it asked.
+        answers: u32,
+        /// For Refresh. An app keeps it in ferrotwin-secure; this one forgets it.
+        refresh_token: Option<String>,
+    }
+
+    impl SignIn {
+        /// The page asks who it is each time: no cookies, and `prompt=login` for an Android browser
+        /// that can't be without them.
+        fn sign_in(&mut self) {
+            self.start(true, vec![("prompt".into(), "login".into())]);
+        }
+
+        /// With the browser's own cookies: someone signed in there already may only see it pass by.
+        fn sign_in_shared(&mut self) {
+            self.start(false, vec![]);
+        }
+
+        fn start(&mut self, ephemeral: bool, extra: Vec<(String, String)>) {
+            self.asking();
+            ferrotwin_auth::discover(ISSUER, CLIENT, SIGNED_IN, &["openid", "profile", "offline_access"], move |found| match found {
+                Ok(provider) => ferrotwin_auth::sign_in(&ferrotwin_auth::OidcProvider { ephemeral, extra, ..provider }, answered),
+                Err(e) => answered(Err(e)),
+            });
+        }
+
+        fn refresh(&mut self) {
+            self.asking();
+            let token = self.refresh_token.clone();
+            ferrotwin_auth::discover(ISSUER, CLIENT, SIGNED_IN, &[], move |found| match (found, token) {
+                (Ok(provider), Some(token)) => ferrotwin_auth::refresh(&provider, &token, answered),
+                (Err(e), _) => answered(Err(e)),
+                (_, None) => answered(Err(AuthError::Failed { message: "no refresh token yet".into() })),
+            });
+        }
+
+        fn asking(&mut self) {
+            self.status = "Asking".into();
+            self.asked += 1;
+        }
+
+        fn answers_line(&self) -> String {
+            format!("Asked ×{}, answered ×{}", self.asked, self.answers)
+        }
+
+        fn back(&mut self) {
+            navigation::back();
+        }
+    }
+
+    view {
+        Column(gap: 12, padding: 16) {
+            Button("‹ Back", action: back, style: plain, id: "auth-back")
+            Text("Sign in", style: title)
+            Row(gap: 8) {
+                Button("Sign in", action: sign_in, id: "auth-sign-in")
+                Button("With cookies", action: sign_in_shared, style: plain, id: "auth-sign-in-shared")
+                Button("Refresh", action: refresh, style: plain, id: "auth-refresh")
+            }
+            Text(status, id: "auth-status")
+            Text(answers_line, id: "auth-answers")
+        }
+    }
+}
+
+fn answered(result: Result<AuthTokens, AuthError>) {
+    SignInModel::shared().update(|s| {
+        s.status = sign_in_line(&result);
+        s.answers += 1;
+        if let Ok(tokens) = result {
+            s.refresh_token = tokens.refresh_token;
+        }
+    });
 }

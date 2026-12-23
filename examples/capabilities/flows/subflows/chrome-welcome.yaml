@@ -1,0 +1,13 @@
+# A fresh phone's Chrome asks about its terms or an account first, once.
+appId: dev.ferrotwin.capabilities
+---
+- runFlow:
+    when:
+      visible: "Use without an account|Stay signed out|Accept & continue"
+    commands:
+      - tapOn: "Use without an account|Stay signed out|Accept & continue"
+- runFlow:
+    when:
+      visible: No thanks
+    commands:
+      - tapOn: No thanks

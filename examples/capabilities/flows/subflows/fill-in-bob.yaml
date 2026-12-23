@@ -1,0 +1,29 @@
+# Fills the form in as the user the test server's page suggests, up to the password.
+appId: dev.ferrotwin.capabilities
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          id: Input_Username
+      - inputText: bob
+      # Again if it missed: the keyboard moves the page, and may cover the field.
+      - repeat:
+          times: 5
+          while:
+            notVisible:
+              id: Input_Password
+              focused: true
+          commands:
+            - hideKeyboard
+            - tapOn:
+                id: Input_Password
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Username
+      - inputText: bob
+      - tapOn: Password
+- inputText: bob

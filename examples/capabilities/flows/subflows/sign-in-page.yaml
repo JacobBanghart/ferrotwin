@@ -1,0 +1,14 @@
+# Waits for the test server's page, in whichever browser it's in.
+appId: dev.ferrotwin.capabilities
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Choose how to login.*|Use without an account|Stay signed out|Accept & continue"
+          timeout: 60000
+      - runFlow: chrome-welcome.yaml
+- extendedWaitUntil:
+    visible: "Choose how to login.*"
+    timeout: 60000

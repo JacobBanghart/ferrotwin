@@ -869,10 +869,12 @@ version = "0.6.0"
 dependencies = [
  "ferrotwin",
  "ferrotwin-apps",
+ "ferrotwin-auth",
  "ferrotwin-background",
  "ferrotwin-biometrics",
  "ferrotwin-contacts",
  "ferrotwin-haptics",
+ "ferrotwin-http",
  "ferrotwin-location",
  "ferrotwin-notifications",
  "ferrotwin-photos",
@@ -1720,6 +1722,20 @@ version = "0.6.0"
 dependencies = [
  "ferrotwin",
  "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-auth"
+version = "0.6.0"
+dependencies = [
+ "base64",
+ "ferrotwin",
+ "ferrotwin-http",
+ "getrandom 0.4.3",
+ "log",
+ "serde_json",
+ "sha2",
  "uniffi",
 ]
 

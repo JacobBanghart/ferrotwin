@@ -244,11 +244,22 @@ private struct CapabilitiesPart1: View {
             }
             Text(store.haptic)
                 .accessibilityIdentifier("caps-haptic")
-            Button("Send an event") {
-                store.model.track()
+            HStack(spacing: 8) {
+                Button("Send an event") {
+                    store.model.track()
+                }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("caps-track")
+                Button {
+                    store.model.openSignIn()
+                } label: {
+                    Text("Sign in")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("caps-sign-in")
             }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("caps-track")
             Text(store.analytics)
                 .accessibilityIdentifier("caps-analytics")
             HStack(spacing: 8) {
