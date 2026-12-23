@@ -1,0 +1,38 @@
+[package]
+name = "ferrotwin-auth"
+description = "Sign in with an OpenID Connect or OAuth 2 server from Rust, in the system's own sign-in browser"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+# PKCE's verifier and `state`: the system's randomness. SHA-256 and base64url: the challenge.
+base64 = "0.23"
+getrandom = "0.4"
+log = "0.4"
+# The server's answers.
+serde_json = "1"
+sha2 = "0.11"
+# ferrotwin::task::on_main: answers reach the app on the UI thread, outside any action.
+ferrotwin.workspace = true
+# The token requests.
+ferrotwin-http.workspace = true
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "auth"
+android-namespace = "dev.ferrotwin.auth"
+android-install = "dev.ferrotwin.auth.TwinAuth.install"
+# Auth Tab and Custom Tabs; the activity result they come back as.
+android-dependencies = ["androidx.browser:browser:1.10.0", "androidx.activity:activity-ktx:1.13.0"]
+# The scheme of the app's redirect URI, for the activity that catches it where the browser has no
+# Auth Tab.
+android-placeholders = { ferrotwinAuthScheme = "redirect-scheme" }
+ios-install = "TwinAuth.install"
+# ASWebAuthenticationSession.
+ios-frameworks = ["AuthenticationServices"]
+
+[lints]
+workspace = true

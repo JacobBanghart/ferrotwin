@@ -1,0 +1,21 @@
+# A fresh install's Sign in screen (../sign-in.yaml and ../auth.sh, which opens the app itself with
+# LAUNCH=no).
+appId: dev.ferrotwin.capabilities
+---
+- runFlow:
+    when:
+      true: ${typeof LAUNCH === 'undefined' || LAUNCH !== 'no'}
+    commands:
+      - launchApp:
+          clearState: true
+# 60 s: on iOS each look at the screen is slow with the web view further down.
+- scrollUntilVisible:
+    element:
+      id: caps-sign-in
+    timeout: 60000
+- tapOn:
+    id: caps-sign-in
+- extendedWaitUntil:
+    visible:
+      id: auth-sign-in
+    timeout: 20000

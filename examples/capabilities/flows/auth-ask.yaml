@@ -1,0 +1,14 @@
+# Signing in, for flows/auth.sh: a fresh install, its page up. Known by its address in the browser's
+# bar, as Chrome sometimes hides the page itself from Maestro; the script types on it.
+appId: dev.ferrotwin.capabilities
+---
+- runFlow: subflows/open-sign-in.yaml
+- tapOn:
+    id: auth-sign-in
+- extendedWaitUntil:
+    visible: ".*demo.duendesoftware.com.*|Use without an account|Stay signed out|Accept & continue"
+    timeout: 60000
+- runFlow: subflows/chrome-welcome.yaml
+- extendedWaitUntil:
+    visible: ".*demo.duendesoftware.com.*"
+    timeout: 60000

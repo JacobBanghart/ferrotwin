@@ -3,11 +3,13 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use capabilities::{CapabilitiesModel, LockModel, Push, PushModel};
+use capabilities::{CapabilitiesModel, LockModel, Push, PushModel, SignInModel};
+use ferrotwin_auth::{AuthError, AuthPlatform};
 use ferrotwin_background::{BackgroundError, BackgroundJob, BackgroundOutcome, BackgroundPlatform};
 use ferrotwin_biometrics::{BiometricAvailability, BiometricError, BiometricKind, BiometricRequest, BiometricsPlatform};
 use ferrotwin_contacts::{ContactsPlatform, Pick};
 use ferrotwin_haptics::{Haptic, HapticsPlatform};
+use ferrotwin_http::{HttpAnswer, HttpPlatform, Request, Response};
 use ferrotwin_location::{LocationFix, LocationPermission, LocationPlatform, LocationRequest, LocationWatch};
 use ferrotwin_photos::{Photo, PhotosPlatform, Source};
 use ferrotwin_posthog::{Config, PostHogPlatform};
@@ -46,6 +48,33 @@ struct Phone {
     push: Mutex<Vec<String>>,
     /// Each biometric prompt shown.
     unlocks: Mutex<Vec<(u64, BiometricRequest)>>,
+    /// Each sign-in browser shown: its id, its URL, and whether it's without cookies.
+    sign_ins: Mutex<Vec<(u64, String, bool)>>,
+    /// Each form the token endpoint got.
+    token_requests: Mutex<Vec<String>>,
+}
+
+impl AuthPlatform for Phone {
+    fn browse(&self, id: u64, url: String, callback_scheme: String, ephemeral: bool) {
+        assert_eq!(callback_scheme, "dev.ferrotwin.capabilities");
+        self.sign_ins.lock().unwrap().push((id, url, ephemeral));
+    }
+}
+
+/// The sign-in's server.
+impl HttpPlatform for Phone {
+    fn send(&self, request: Request, answer: Arc<HttpAnswer>) {
+        let issuer = capabilities::ISSUER;
+        let body = if request.url == format!("{issuer}/.well-known/openid-configuration") {
+            format!(r#"{{"issuer":"{issuer}","authorization_endpoint":"{issuer}/authorize","token_endpoint":"{issuer}/token"}}"#)
+        } else {
+            assert_eq!(request.url, format!("{issuer}/token"));
+            let mut requests = self.token_requests.lock().unwrap();
+            requests.push(String::from_utf8(request.body).unwrap());
+            format!(r#"{{"access_token":"a","token_type":"Bearer","expires_in":3600,"id_token":"i","refresh_token":"refresh-{}"}}"#, requests.len())
+        };
+        answer.respond(Response { status: 200, headers: vec![], body: body.into_bytes() });
+    }
 }
 
 impl BiometricsPlatform for Phone {
@@ -219,6 +248,9 @@ static SERIAL: Mutex<()> = Mutex::new(());
 
 fn phone() -> Arc<Phone> {
     let phone = Arc::new(Phone::default());
+    ferrotwin_auth::install_auth_platform(phone.clone());
+    ferrotwin_http::install_http_platform(phone.clone());
+    ferrotwin_http::set_backend(ferrotwin_http::Backend::Platform);
     ferrotwin_biometrics::install_biometrics_platform(phone.clone());
     ferrotwin_contacts::install_contacts_platform(phone.clone());
     ferrotwin_photos::install_photos_platform(phone.clone());
@@ -572,4 +604,57 @@ fn a_prompt_unlocks_and_a_cancelled_one_stays_locked() {
     ferrotwin_biometrics::biometrics_finished(id, None);
     ferrotwin::task::settle();
     assert_eq!((lock.status(), lock.answers_line()), ("Unlocked".into(), "Asked ×2, answered ×2".into()));
+}
+
+#[test]
+fn a_sign_in_gets_tokens_and_refreshes_them() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = phone();
+    let screen = SignInModel::shared();
+    // An answer from the server comes by way of another thread.
+    let wait = |what: &str, done: &dyn Fn() -> bool| {
+        for _ in 0..500 {
+            ferrotwin::task::settle();
+            if done() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("still waiting for {what}: {}", screen.status());
+    };
+    // The browser shown last, once there have been `count`.
+    let browser = |count: usize| {
+        wait("a browser", &|| phone.sign_ins.lock().unwrap().len() == count);
+        phone.sign_ins.lock().unwrap()[count - 1].clone()
+    };
+    let answered = |count: u32| wait("an answer", &|| screen.answers_line() == format!("Asked ×{count}, answered ×{count}"));
+
+    screen.sign_in();
+    assert_eq!(screen.status(), "Asking");
+    let (id, url, ephemeral) = browser(1);
+    assert!(ephemeral && url.contains("&prompt=login"), "{url}");
+    ferrotwin_auth::auth_browse_failed(id, AuthError::Cancelled);
+    answered(1);
+    assert_eq!(screen.status(), "Not signed in: cancelled");
+
+    screen.refresh();
+    answered(2);
+    assert_eq!(screen.status(), "Not signed in: signing in failed: no refresh token yet");
+
+    screen.sign_in_shared();
+    let (id, url, ephemeral) = browser(2);
+    assert!(!ephemeral);
+    let state = url.split(['?', '&']).find_map(|pair| pair.strip_prefix("state=")).unwrap();
+    ferrotwin_auth::auth_browsed(id, format!("dev.ferrotwin.capabilities:/signed-in?code=c&state={state}"));
+    answered(3);
+    assert_eq!(screen.status(), "Signed in (ID token: yes, refresh token: yes)");
+
+    // Each refresh with the token the last answer gave.
+    screen.refresh();
+    answered(4);
+    screen.refresh();
+    answered(5);
+    let requests = phone.token_requests.lock().unwrap();
+    assert_eq!(requests.len(), 3);
+    assert!(requests[1].contains("refresh_token=refresh-1") && requests[2].contains("refresh_token=refresh-2"), "{requests:?}");
 }

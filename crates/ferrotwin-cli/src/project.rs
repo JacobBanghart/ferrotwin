@@ -307,6 +307,30 @@ fn check_icon_background(app: &AppConfig) -> Result<(), String> {
     }
 }
 
+/// ferrotwin-auth's `[auth] redirect-scheme`: one Android matches (it compares them as written, and
+/// browsers send them in lower case), and the redirect's alone. As one of `links` too, Android would
+/// ask the person which of the app's two activities is meant.
+fn check_redirect_scheme(config: &Config) -> Result<(), String> {
+    let Some(auth) = config.sections.get("auth") else { return Ok(()) };
+    // iOS builds without the setting, so a misspelling would show on Android only.
+    if let Some(key) = auth.keys().find(|key| *key != "redirect-scheme") {
+        return Err(format!("[auth] has no `{key}`: `redirect-scheme` is all there is in it"));
+    }
+    let Some(value) = auth.get("redirect-scheme") else { return Ok(()) };
+    let scheme = value.as_str().unwrap_or_default();
+    let valid = scheme.starts_with(|c: char| c.is_ascii_lowercase()) && scheme.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "+-.".contains(c));
+    // With a dot (RFC 8252, 7.1): nobody else's by accident, and none of the web's or the phone's.
+    if !valid || !scheme.contains('.') {
+        return Err(format!(
+            "[auth] redirect-scheme = {value}: a URL scheme of the app's own, without the colon, like \"com.example.app\" (a domain name in reverse, in lower case: letters, digits, `+`, `-` and at least one `.`)"
+        ));
+    }
+    if config.app.links.iter().any(|link| link.eq_ignore_ascii_case(scheme)) {
+        return Err(format!("[auth] redirect-scheme = \"{scheme}\" is in `links` too: a sign-in's redirect needs a scheme of its own"));
+    }
+    Ok(())
+}
+
 /// ferrotwin's runtime and adapters run on API 24 and up.
 fn check_min_sdk(min_sdk: u32) -> Result<(), String> {
     let lowest = crate::android::LOWEST_MIN_SDK;
@@ -581,6 +605,7 @@ impl Project {
         check_id(&config.app.id)?;
         check_min_sdk(config.app.min_sdk).map_err(|e| format!("{}: {e}", config_path.display()))?;
         check_icon_background(&config.app).map_err(|e| format!("{}: {e}", config_path.display()))?;
+        check_redirect_scheme(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
         if config.app.start_in_background && config.app.start.is_none() {
             return Err(format!("{}: start-in-background = true, but there's no start to run", config_path.display()));
         }
@@ -1358,6 +1383,24 @@ mod tests {
         for bad in ["/home/me/project", "../../etc", "com/example/app", "com..app", ".com.example", "com.example.", "app", "", "com.1app", "com.example.my-app", "com.exa mple"] {
             assert!(check_id(bad).unwrap_err().contains("com.example.app"), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_sign_in_redirect_has_a_scheme_of_its_own() {
+        let check = |auth: &str| {
+            let app = "[app]\nid = \"com.example.app\"\nname = \"App\"\nversion = \"1.0\"\nbuild = 1\nroot = \"Home\"\nlinks = [\"com.example.links\"]\n";
+            check_redirect_scheme(&toml::from_str(&format!("{app}{auth}")).unwrap())
+        };
+        assert_eq!(check(""), Ok(()));
+        for good in ["com.example.app", "com.example.app-auth", "a1.b+c"] {
+            assert_eq!(check(&format!("[auth]\nredirect-scheme = \"{good}\"\n")), Ok(()), "{good}");
+        }
+        for bad in ["\"\"", "\"Com.example.app\"", "\"com.example.app:\"", "\"com.example.app:/signed-in\"", "\"1app\"", "\"com.my_app\"", "\"myapp\"", "\"file\"", "\"https\"", "\"http\"", "7"] {
+            let error = check(&format!("[auth]\nredirect-scheme = {bad}\n")).unwrap_err();
+            assert!(error.contains("a URL scheme of the app's own") && error.contains(bad), "{bad}: {error}");
+        }
+        assert!(check("[auth]\nredirect-scheme = \"com.example.links\"\n").unwrap_err().contains("in `links` too"));
+        assert!(check("[auth]\nredirect_scheme = \"com.example.app\"\n").unwrap_err().contains("[auth] has no `redirect_scheme`"));
     }
 
     #[test]

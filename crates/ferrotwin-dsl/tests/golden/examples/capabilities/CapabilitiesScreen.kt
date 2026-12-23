@@ -331,11 +331,23 @@ private fun ColumnScope.CapabilitiesPart1(store: CapabilitiesStore) {
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.testTag("caps-haptic"),
     )
-    Button(
-        onClick = { store.model.track() },
-        modifier = Modifier.testTag("caps-track"),
+    Row(
+        modifier = Modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Send an event")
+        Button(
+            onClick = { store.model.track() },
+            modifier = Modifier.testTag("caps-track"),
+        ) {
+            Text("Send an event")
+        }
+        TextButton(
+            onClick = { store.model.openSignIn() },
+            modifier = Modifier.testTag("caps-sign-in"),
+        ) {
+            Text("Sign in")
+        }
     }
     Text(
         text = store.analytics,
@@ -461,6 +473,12 @@ private fun ColumnScope.CapabilitiesPart1(store: CapabilitiesStore) {
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.testTag("location-fix"),
     )
+}
+
+/** CapabilitiesScreen's piece with `web-browse`. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun ColumnScope.CapabilitiesPart2(store: CapabilitiesStore) {
     Row(
         modifier = Modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -489,12 +507,6 @@ private fun ColumnScope.CapabilitiesPart1(store: CapabilitiesStore) {
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.testTag("location-count"),
     )
-}
-
-/** CapabilitiesScreen's piece with `bg-sync`. */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
-@Composable
-private fun ColumnScope.CapabilitiesPart2(store: CapabilitiesStore) {
     Row(
         modifier = Modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

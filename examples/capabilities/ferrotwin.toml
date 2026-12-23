@@ -1,6 +1,7 @@
 # The capabilities example: ferrotwin-contacts, ferrotwin-photos, ferrotwin-haptics, ferrotwin-posthog,
 # ferrotwin-share, ferrotwin-secure, ferrotwin-location, ferrotwin-web, ferrotwin-background,
-# ferrotwin-push and ferrotwin-biometrics, one button each, and what each answered. flows/ drives the real adapters on a phone.
+# ferrotwin-push, ferrotwin-biometrics and ferrotwin-auth, one button each, and what each answered.
+# flows/ drives the real adapters on a phone.
 
 [app]
 id = "dev.ferrotwin.capabilities"
@@ -41,6 +42,10 @@ ongoing-reason = "This example posts no ongoing notification."
 [biometrics]
 # iOS shows this the first time the app uses Face ID.
 face-id-reason = "This example shows how Unlock ends when it's you."
+
+[auth]
+# Where the sign-in page sends the browser back to: the scheme of the redirect URI (src/lib.rs).
+redirect-scheme = "dev.ferrotwin.capabilities"
 
 [push]
 # A Firebase project of your own, for a push to reach this example on Android (the values are in the

@@ -18,6 +18,7 @@ homepage = "https://jacobbanghart.github.io/ferrotwin/"
 ferrotwin = { path = "crates/ferrotwin", version = "=0.6.0" }
 ferrotwin-dsl = { path = "crates/ferrotwin-dsl", version = "=0.6.0" }
 ferrotwin-macros = { path = "crates/ferrotwin-macros", version = "=0.6.0" }
+ferrotwin-http = { path = "crates/ferrotwin-http", version = "=0.6.0" }
 ferrotwin-links = { path = "crates/ferrotwin-links", version = "=0.6.0" }
 ferrotwin-notifications = { path = "crates/ferrotwin-notifications", version = "=0.6.0" }
 naga = { version = "30.0.1", features = ["wgsl-in"] }

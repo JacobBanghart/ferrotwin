@@ -302,22 +302,59 @@ pub fn __ferrotwin_desktop_capabilities_Capabilities() -> ::ferrotwin::desktop::
                                     );
                                 children
                                     .push(
-                                        {
-                                            let model = model.clone();
-                                            ui.button(
-                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
-                                                    "caps-track",
-                                                ),
-                                                ::ferrotwin::desktop::gpui::SharedString::from(
-                                                    ::std::string::String::from("Send an event"),
-                                                ),
-                                                ::ferrotwin::desktop::ButtonKind::Prominent,
-                                                &button_look,
-                                                move |_| {
-                                                    model.track();
-                                                },
-                                            )
-                                        }
+                                        div()
+                                            .flex()
+                                            .flex_row()
+                                            .items_center()
+                                            .gap(px(8f32))
+                                            .children({
+                                                let mut children: ::std::vec::Vec<
+                                                    ::ferrotwin::desktop::gpui::AnyElement,
+                                                > = ::std::vec::Vec::new();
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "caps-track",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Send an event"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Prominent,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.track();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "caps-sign-in",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Sign in"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.open_sign_in();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                            })
                                             .into_any_element(),
                                     );
                                 children

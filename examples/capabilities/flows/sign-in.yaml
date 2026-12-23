@@ -1,0 +1,93 @@
+# Signing in (ferrotwin-auth) with a public test server, in the system's own sign-in browser: as
+# someone, then a new token without them; refused on the page; and closed. Needs the network.
+appId: dev.ferrotwin.capabilities
+---
+- runFlow: subflows/open-sign-in.yaml
+- tapOn:
+    id: auth-sign-in
+- runFlow: subflows/sign-in-page.yaml
+- takeScreenshot: ${OUT}-page
+- runFlow: subflows/fill-in-bob.yaml
+# Enter sends it, with no need to find the button under the keyboard.
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: auth-status
+      text: "Signed in .ID token: yes, refresh token: yes."
+    timeout: 60000
+- assertVisible:
+    id: auth-answers
+    text: Asked ×1, answered ×1
+- takeScreenshot: ${OUT}-signed-in
+
+# The server takes each refresh token once: the second refresh is with the first one's.
+- tapOn:
+    id: auth-refresh
+- extendedWaitUntil:
+    visible:
+      id: auth-answers
+      text: Asked ×2, answered ×2
+    timeout: 30000
+- tapOn:
+    id: auth-refresh
+- extendedWaitUntil:
+    visible:
+      id: auth-answers
+      text: Asked ×3, answered ×3
+    timeout: 30000
+- assertVisible:
+    id: auth-status
+    text: "Signed in .ID token: yes, refresh token: yes."
+
+# Closed without signing in.
+- tapOn:
+    id: auth-sign-in
+- runFlow: subflows/sign-in-page.yaml
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # Back closes the keyboard first (the page opens with one), or goes to a page before.
+      - repeat:
+          times: 4
+          while:
+            notVisible:
+              id: auth-status
+          commands:
+            - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: Cancel
+          index: 0
+- extendedWaitUntil:
+    visible:
+      id: auth-status
+      text: "Not signed in: cancelled"
+    timeout: 20000
+- assertVisible:
+    id: auth-answers
+    text: Asked ×4, answered ×4
+
+# iOS asks first whether the app may use the site, when the browser has its cookies.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: auth-sign-in-shared
+      - extendedWaitUntil:
+          visible: Continue
+          timeout: 30000
+      - takeScreenshot: ${OUT}-asks
+      - tapOn: Cancel
+      - extendedWaitUntil:
+          visible:
+            id: auth-answers
+            text: Asked ×5, answered ×5
+          timeout: 20000
+      - assertVisible:
+          id: auth-status
+          text: "Not signed in: cancelled"

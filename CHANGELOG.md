@@ -10,6 +10,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Added
 
+- **ferrotwin-auth**: sign in with an OpenID Connect or OAuth 2 server from Rust, in the system's sign-in browser: `ASWebAuthenticationSession` on iOS, Auth Tab or a Custom Tab on Android. `discover`, `sign_in` (an authorization code with PKCE and `state`) and `refresh`, with no Kotlin or Swift in the app; `[auth] redirect-scheme` in ferrotwin.toml is the redirect URI's scheme, checked when the app is built (docs/reference/ferrotwin-auth.md, #20).
 - **ferrotwin-biometrics**: ask that the phone's owner is there, with Face ID, Touch ID or Android's biometric prompt, and the PIN or passcode if the app allows it. `authenticate(request, answer)`, `availability` and `kind`; `[biometrics] face-id-reason` in ferrotwin.toml is what iOS shows the first time. Android's prompt is androidx.biometric 1.4.0, which needs nothing of the app's activity (docs/reference/ferrotwin-biometrics.md, #18).
 - **ferrotwin-push**: push notifications from the app's server, through APNs on iOS and Firebase Cloud Messaging on Android, with no Kotlin, Swift or google-services.json in the app. `register`, `on_token`, `on_opened` (a tap, from a cold start too), `on_message` (data, on a thread of its own, the app's process started for it) and `unregister`; `[push]` in ferrotwin.toml has the Firebase project's values and Android's default channel (docs/reference/ferrotwin-push.md, #23). ferrotwin-notifications' Swift passes it the remote notifications; without it they're handled as before.
 
@@ -23,6 +24,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Fixed
 
+- `ferrotwin build android`: a capability's crate that the app has only under `[dev-dependencies]` gets the message that asks for it under `[dependencies]`, not the compiler's errors in generated code.
 - ferrotwin-notifications: on Android an app opened again from Recents, after its activity had finished, no longer hears the last tapped alert a second time.
 - ferrotwin-photos: iOS's pick is square on iOS 26.5's simulator too, whose image picker gave back the whole photo (256 x 192 for a 4:3 one capped at 256): when the edited image isn't square, the original is cut to the editor's crop rectangle (or, with none, to the photo's centre square), so a picked photo comes back square, as on Android (#59). On iOS a `max_side` of 0 is taken as no cap (it failed the pick).
 - `Catalog::build` looks each key up in a map of a locale's entries instead of scanning them, so a catalog made at runtime builds in near-linear time, not quadratic (a key's first entry still wins, and a key a locale lacks is still empty there) (#53).
