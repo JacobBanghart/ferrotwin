@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use camino::Utf8PathBuf;
 
 use crate::project::Project;
-use crate::util::{kotlin_str, mirror, run, run_with, write, xml};
+use crate::util::{kotlin_str, mirror, mirror_all, run, run_with, write, xml};
 
 pub(crate) const AGP: &str = "9.4.1";
 pub(crate) const KOTLIN: &str = "2.4.20";
@@ -75,7 +75,18 @@ fn ndk_dir() -> Option<PathBuf> {
     versions.pop()
 }
 
-/// Builds the Rust libraries and writes the Gradle project; returns its directory.
+/// A capability's Kotlin in its module: its own, and that of its features (`kotlin = true`), all in the
+/// one source directory, so that turning a feature on or off leaves nothing of the other.
+fn capability_kotlin(capability: &crate::project::Capability, module: &Path) -> Result<(), String> {
+    for feature in capability.android_kotlin_features() {
+        let native = capability.dir.join("android");
+        if !native.join(format!("kotlin-{feature}")).is_dir() && !native.join(format!("kotlin-no-{feature}")).is_dir() {
+            return Err(format!("{}: android-features.{feature} has kotlin = true, and there's no {}/kotlin-{feature} or kotlin-no-{feature}", capability.package, native.display()));
+        }
+    }
+    mirror_all(&capability.android_kotlin(), &module.join("src/main/kotlin"))
+}
+
 pub fn generate(project: &Project, options: &Options) -> Result<PathBuf, String> {
     project.check_natives(&crate::project::ANDROID_NATIVES, ferrotwin_dsl::kotlin::native_stubs)?;
     let pins = crate::pins::load(&project.config.sections)?;
@@ -148,7 +159,7 @@ pub fn generate(project: &Project, options: &Options) -> Result<PathBuf, String>
     for capability in &project.capabilities {
         let module = out.join(capability.module());
         let native = capability.dir.join("android");
-        mirror(&native.join("kotlin"), &module.join("src/main/kotlin"))?;
+        capability_kotlin(capability, &module)?;
         mirror(&native.join("res"), &module.join("src/main/res"))?;
         let manifest = std::fs::read(native.join("AndroidManifest.xml")).unwrap_or_else(|_| b"<manifest />\n".to_vec());
         write(&module.join("src/main/AndroidManifest.xml"), manifest)?;
@@ -1485,6 +1496,36 @@ mod tests {
         };
         assert!(info("notes").is_empty());
         assert_eq!(info("capabilities"), ["NSContactsUsageDescription"]);
+    }
+
+    /// The Kotlin that reads the address book is in an app only with the feature (Capabilities, not
+    /// Notes), and goes when the app turns it off.
+    #[test]
+    fn a_features_kotlin_comes_with_it() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let contacts = |example: &str| {
+            let project = Project::load(&root.join("examples").join(example)).unwrap();
+            project.capabilities.into_iter().find(|c| c.package == "ferrotwin-contacts").unwrap()
+        };
+        let module = module_dir("contacts-kotlin");
+        let _ = std::fs::remove_dir_all(&module);
+        let reads_address_book = |contacts: &crate::project::Capability| {
+            capability_kotlin(contacts, &module).unwrap();
+            let read = |name: &str| std::fs::read_to_string(module.join("src/main/kotlin/dev/ferrotwin/contacts").join(name)).unwrap();
+            assert!(!read("TwinContacts.kt").contains("READ_CONTACTS"));
+            read("AddressBook.kt").contains("READ_CONTACTS")
+        };
+        assert!(!reads_address_book(&contacts("notes")));
+        let mut capabilities = contacts("capabilities");
+        assert!(reads_address_book(&capabilities));
+        capabilities.features.remove("address-book");
+        assert!(!reads_address_book(&capabilities));
+        // Asked for and not there; and a folder of that name the capability doesn't ask for isn't read.
+        capabilities.dir = module.clone();
+        assert!(capability_kotlin(&capabilities, &module).unwrap_err().contains("kotlin-no-address-book"));
+        capabilities.meta.android_features.get_mut("address-book").unwrap().kotlin = false;
+        assert_eq!(capabilities.android_kotlin(), [module.join("android/kotlin")]);
+        std::fs::remove_dir_all(&module).unwrap();
     }
 
     /// `orientation = "portrait"` locks the activity; the default leaves it to the phone.

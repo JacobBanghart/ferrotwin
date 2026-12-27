@@ -38,6 +38,8 @@ pub struct Project {
 pub struct Natives {
     /// The folder, in the app crate and in a capability: `android/kotlin` or `ios`.
     pub dir: &'static str,
+    /// A capability's folders of it in this app, its features' among them.
+    pub sources: fn(&Capability) -> Vec<PathBuf>,
     /// The keyword a view is declared with: `fun` (a `@Composable`) or `struct` (a SwiftUI view).
     pub declares: &'static str,
     /// The capability metadata key listing the views it ships.
@@ -50,16 +52,16 @@ pub struct Natives {
 }
 
 pub const ANDROID_NATIVES: Natives =
-    Natives { dir: "android/kotlin", declares: "fun", key: "android-views", views: |m| &m.android_views, package: |c| Some(c.android_namespace()), hidden: "private or internal" };
+    Natives { dir: "android/kotlin", sources: |c| c.android_kotlin(), declares: "fun", key: "android-views", views: |m| &m.android_views, package: |c| Some(c.android_namespace()), hidden: "private or internal" };
 pub const IOS_NATIVES: Natives =
-    Natives { dir: "ios", declares: "struct", key: "ios-views", views: |m| &m.ios_views, package: |_| None, hidden: "private or fileprivate" };
+    Natives { dir: "ios", sources: |c| vec![c.dir.join("ios")], declares: "struct", key: "ios-views", views: |m| &m.ios_views, package: |_| None, hidden: "private or fileprivate" };
 
 /// The native views capabilities ship, each by name with the capability, checked: each is
 /// declared in the capability's folder, public, in the package it's imported from, and no name is
 /// shipped twice or declared by the app too (in `app_root`). With the app's declarations.
 fn shipped_views<'a>(app_root: &Path, side: &Natives, capabilities: &'a [Capability]) -> Result<(Declarations, BTreeMap<&'a str, &'a Capability>), String> {
     let (key, declares) = (side.key, side.declares);
-    let app = Declarations::read(app_root)?;
+    let app = Declarations::read(&[app_root.to_path_buf()])?;
     let mut shipped: BTreeMap<&str, &Capability> = BTreeMap::new();
     for capability in capabilities {
         let names = (side.views)(&capability.meta);
@@ -67,7 +69,7 @@ fn shipped_views<'a>(app_root: &Path, side: &Natives, capabilities: &'a [Capabil
             continue;
         }
         let root = capability.dir.join(side.dir);
-        let own = Declarations::read(&root)?;
+        let own = Declarations::read(&(side.sources)(capability))?;
         for name in names {
             if let Some(other) = shipped.insert(name, capability) {
                 return Err(if other.package == capability.package {
@@ -120,9 +122,9 @@ enum Declared {
 struct Declarations(Vec<(Option<String>, String)>);
 
 impl Declarations {
-    fn read(root: &Path) -> Result<Self, String> {
+    fn read(roots: &[PathBuf]) -> Result<Self, String> {
         let mut files = Vec::new();
-        if root.is_dir() {
+        for root in roots.iter().filter(|root| root.is_dir()) {
             crate::util::files(root, &mut files).map_err(|e| format!("{}: {e}", root.display()))?;
         }
         Ok(Self(
@@ -534,6 +536,10 @@ pub struct AndroidFeature {
     /// Its android/network-security.xml goes into the config the CLI writes for pins.
     #[serde(default)]
     pub network_security: bool,
+    /// It has Kotlin of its own: `android/kotlin-<feature>/` is compiled only with it, and
+    /// `android/kotlin-no-<feature>/` only without.
+    #[serde(default)]
+    pub kotlin: bool,
     /// Permissions the app's manifest asks for (`android.permission.READ_CONTACTS`): what an API
     /// behind the feature needs, which an app without the feature doesn't ask for.
     #[serde(default)]
@@ -619,6 +625,19 @@ impl Capability {
     /// What its features on the app's side bring: an AAR's manifest, for one, is the app's manifest.
     fn android_features(&self) -> impl Iterator<Item = &AndroidFeature> {
         self.meta.android_features.iter().filter(|(feature, _)| self.features.contains(*feature)).map(|(_, wanted)| wanted)
+    }
+
+    /// Its `android-features` that have Kotlin of their own.
+    pub fn android_kotlin_features(&self) -> impl Iterator<Item = &String> {
+        self.meta.android_features.iter().filter(|(_, wanted)| wanted.kotlin).map(|(feature, _)| feature)
+    }
+
+    /// The folders of its Kotlin in this app: `android/kotlin`, and for each of those features
+    /// `android/kotlin-<feature>`, or without it `android/kotlin-no-<feature>`.
+    pub fn android_kotlin(&self) -> Vec<PathBuf> {
+        let native = self.dir.join("android");
+        let of = |feature: &String| if self.features.contains(feature) { format!("kotlin-{feature}") } else { format!("kotlin-no-{feature}") };
+        std::iter::once("kotlin".to_string()).chain(self.android_kotlin_features().map(of)).map(|folder| native.join(folder)).collect()
     }
 
     /// Its Maven dependencies in this app.
@@ -1688,7 +1707,7 @@ pub(crate) mod view_tests {
         std::fs::create_dir_all(&root).unwrap();
         let swift = |code: &str| {
             std::fs::write(root.join("Views.swift"), code).unwrap();
-            Declarations::read(&root).unwrap().find("struct", "TwinMap")
+            Declarations::read(std::slice::from_ref(&root)).unwrap().find("struct", "TwinMap")
         };
         assert_eq!(swift("struct TwinMap<Content: View>: View {}"), Declared::Public { package: None });
         assert_eq!(swift("public struct TwinMap: View {}"), Declared::Public { package: None });
