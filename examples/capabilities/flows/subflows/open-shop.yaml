@@ -1,0 +1,19 @@
+# Open the Shop screen, from the app's first one.
+appId: dev.ferrotwin.capabilities
+---
+# Once the screen is there: scrolling sooner goes past the button, which is near the top, for good.
+- extendedWaitUntil:
+    visible: Capabilities
+    timeout: 60000
+    optional: true
+# 60 s: on iOS each look at the screen is slow with the web view further down.
+- scrollUntilVisible:
+    element:
+      id: caps-shop
+    timeout: 60000
+- tapOn:
+    id: caps-shop
+- extendedWaitUntil:
+    visible:
+      id: shop-status
+    timeout: 20000

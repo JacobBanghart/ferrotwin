@@ -1,6 +1,6 @@
 //! The capabilities example: the phone's address book, photo library and camera, haptics,
 //! analytics, the share sheet, secure storage, location, the in-app browser, background work,
-//! push notifications, biometrics, signing in and a web view in the screen, from Rust, one button
+//! push notifications, biometrics, signing in, a shop and a web view in the screen, from Rust, one button
 //! each, with what each answered. It's here so that `scripts/verify` compiles every capability's
 //! adapters (one no example installs is compiled by nothing), and so flows/ can drive the real ones
 //! on a phone.
@@ -18,6 +18,7 @@ use ferrotwin_photos::{Photo, PickOptions, Source};
 use ferrotwin_push::{PushError, PushMessage, PushToken, PushWake};
 use ferrotwin_share::{ShareError, ShareItem, ShareOutcome, SharedFile};
 use ferrotwin_secure::SecureAccess;
+use ferrotwin_store::{StoreError, StoreProduct, StoreProductKind, StoreProductQuery, StorePurchase};
 use ferrotwin_web::{WebClosed, WebContent, WebError, WebEvent, WebSettings};
 use std::sync::Mutex;
 
@@ -198,6 +199,8 @@ pub fn start() {
     ferrotwin_push::on_message(push_received);
     // Someone took it back, it doesn't say who.
     ferrotwin_auth_apple::on_revoked(|| SignInModel::shared().update(|s| s.ask_apple()));
+    // Here, so a purchase paid for just before the app was killed is delivered.
+    sell();
     // The web view's page, which waits for the view to show.
     ferrotwin_web::configure(WEB_VIEW, WebSettings { bridge_origins: vec![WEB_ORIGIN.into()], ..WebSettings::default() });
     ferrotwin_web::on_event(WEB_VIEW, web_view_event);
@@ -352,6 +355,10 @@ ferrotwin::screen! {
 
         fn open_lock(&mut self) {
             navigation::push(Lock::ROUTE);
+        }
+
+        fn open_shop(&mut self) {
+            navigation::push(Shop::ROUTE);
         }
 
         fn buzz(&mut self) {
@@ -563,6 +570,7 @@ ferrotwin::screen! {
             Row(gap: 8) {
                 Button("Send an event", action: track, id: "caps-track")
                 Button("Sign in", action: open_sign_in, style: plain, id: "caps-sign-in")
+                Button("Shop", action: open_shop, style: plain, id: "caps-shop")
             }
             Text(analytics, id: "caps-analytics")
             Row(gap: 8) {
@@ -749,6 +757,163 @@ ferrotwin::screen! {
             }
             Text(status, id: "bio-status")
             Text(answers_line, id: "bio-answers")
+        }
+    }
+}
+
+/// Opens the shop: what it sells, and a purchase that came to no button.
+pub fn sell() {
+    ferrotwin_store::start(sold(), |purchase| ShopModel::shared().update(|s| s.handed_over(purchase)));
+}
+
+/// What the shop sells: the products of store/Products.storekit, which Xcode's StoreKit Testing
+/// sells on a simulator with no App Store account.
+fn sold() -> Vec<StoreProductQuery> {
+    vec![StoreProductQuery::consumable("coins"), StoreProductQuery::non_consumable("pro"), StoreProductQuery::subscription("club")]
+}
+
+/// A product on the screen: "Coins: $0.99", "Club: $2.99 each P1M".
+pub fn product_line(product: &StoreProduct) -> String {
+    let period = product.period.as_ref().map(|p| format!(" each {p}")).unwrap_or_default();
+    format!("{}: {}{period}", product.title, product.price)
+}
+
+ferrotwin::screen! {
+    /// In-app purchases: what the store sells, how each purchase ended, and what's owned.
+    pub struct Shop {
+        shelf: String,
+        status: String,
+        /// Delivered, and used up by nobody: this example keeps them only while it runs.
+        coins: u32,
+        /// The purchases those came with: the store may hand one over again.
+        delivered: Vec<String>,
+        owned: String,
+        /// Purchases that came to `start`'s handler, not to the button.
+        handed: u32,
+        /// Buy without finishing: the next launch hands the purchase over again.
+        keep_open: bool,
+        asked: u32,
+        /// One for each time it asked to buy.
+        answers: u32,
+    }
+
+    impl Shop {
+        fn look(&mut self) {
+            ferrotwin_store::products(|result| {
+                ShopModel::shared().update(|s| {
+                    s.shelf = match result {
+                        Ok(products) if products.is_empty() => "The store has none of them".into(),
+                        Ok(products) => products.iter().map(product_line).collect::<Vec<_>>().join("\n"),
+                        Err(e) => format!("No products: {e}"),
+                    }
+                });
+            });
+            ferrotwin_store::entitlements(|result| ShopModel::shared().update(|s| s.owns(result)));
+        }
+
+        fn owns(&mut self, result: Result<Vec<StorePurchase>, StoreError>) {
+            self.owned = match result {
+                Ok(owned) if owned.is_empty() => "Owns nothing".into(),
+                Ok(owned) => {
+                    let mut ids: Vec<_> = owned.into_iter().map(|p| p.product_id).collect();
+                    ids.sort();
+                    format!("Owns {}", ids.join(", "))
+                }
+                Err(e) => format!("Can't tell: {e}"),
+            };
+        }
+
+        fn buy_coins(&mut self) {
+            self.buy("coins");
+        }
+
+        fn buy_pro(&mut self) {
+            self.buy("pro");
+        }
+
+        fn buy_club(&mut self) {
+            self.buy("club");
+        }
+
+        fn buy(&mut self, id: &str) {
+            self.status = format!("Buying {id}");
+            self.asked += 1;
+            ferrotwin_store::purchase(id, |result| {
+                ShopModel::shared().update(|s| {
+                    s.answers += 1;
+                    match result {
+                        Ok(purchase) => s.deliver(purchase),
+                        Err(e) => s.status = format!("Not bought: {e}"),
+                    }
+                });
+            });
+        }
+
+        /// First the goods, once for each purchase, then `finish`: killed between the two, the app is
+        /// handed it again. This example has no server. A real app sends `purchase.proof` to its own,
+        /// which checks it with the store and does both.
+        fn deliver(&mut self, purchase: StorePurchase) {
+            let id = if purchase.transaction_id.is_empty() { &purchase.proof } else { &purchase.transaction_id };
+            if purchase.kind == StoreProductKind::Consumable && !self.delivered.contains(id) {
+                self.delivered.push(id.clone());
+                self.coins += purchase.quantity;
+            }
+            if self.keep_open {
+                self.status = format!("Bought {}, not finished", purchase.product_id);
+                return;
+            }
+            self.status = format!("Finishing {}", purchase.product_id);
+            let id = purchase.product_id.clone();
+            ferrotwin_store::finish(&purchase, move |result| {
+                ShopModel::shared().update(|s| {
+                    s.status = match result {
+                        Ok(()) => format!("Bought {id}"),
+                        Err(e) => format!("Not finished: {e}"),
+                    };
+                });
+                ferrotwin_store::entitlements(|result| ShopModel::shared().update(|s| s.owns(result)));
+            });
+        }
+
+        fn handed_over(&mut self, purchase: StorePurchase) {
+            self.handed += 1;
+            self.deliver(purchase);
+        }
+
+        fn restore(&mut self) {
+            self.owned = "Restoring".into();
+            ferrotwin_store::restore(|result| ShopModel::shared().update(|s| s.owns(result)));
+        }
+
+        fn answers_line(&self) -> String {
+            format!("Asked ×{}, answered ×{}, handed over ×{}", self.asked, self.answers, self.handed)
+        }
+
+        fn coins_line(&self) -> String {
+            format!("Coins: {}", self.coins)
+        }
+
+        fn back(&mut self) {
+            navigation::back();
+        }
+    }
+
+    view(on_start: look) {
+        Column(gap: 12, padding: 16) {
+            Button("‹ Back", action: back, style: plain, id: "shop-back")
+            Text("Shop", style: title)
+            Text(shelf, id: "shop-shelf")
+            Row(gap: 8) {
+                Button("Coins", action: buy_coins, id: "shop-coins")
+                Button("Pro", action: buy_pro, id: "shop-pro")
+                Button("Club", action: buy_club, id: "shop-club")
+            }
+            Toggle("Don't finish", bind: keep_open, id: "shop-keep-open")
+            Text(status, id: "shop-status")
+            Text(answers_line, id: "shop-answers")
+            Text(coins_line, id: "shop-coins-count")
+            Text(owned, id: "shop-owned")
+            Button("Restore purchases", action: restore, style: plain, id: "shop-restore")
         }
     }
 }

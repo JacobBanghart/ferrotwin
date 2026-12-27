@@ -24,6 +24,7 @@ struct TwinApp: App {
         TwinPush.install()
         TwinSecure.install()
         TwinShare.install()
+        TwinStore.install()
         TwinWeb.install()
         start()
         TwinSaved.restore(); TwinNavigation.shared.start(root: "Capabilities")
@@ -97,6 +98,8 @@ struct TwinRoute: View {
             PushScreen()
         case "Lock":
             LockScreen()
+        case "Shop":
+            ShopScreen()
         case "SignIn":
             SignInScreen()
         default:

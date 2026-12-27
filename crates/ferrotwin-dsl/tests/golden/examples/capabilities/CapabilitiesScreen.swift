@@ -259,6 +259,15 @@ private struct CapabilitiesPart1: View {
                 }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("caps-sign-in")
+                Button {
+                    store.model.openShop()
+                } label: {
+                    Text("Shop")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("caps-shop")
             }
             Text(store.analytics)
                 .accessibilityIdentifier("caps-analytics")

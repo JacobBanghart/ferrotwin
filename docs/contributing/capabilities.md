@@ -551,7 +551,7 @@ own commit before the capability that needs it.
 | **G5** | **Native arguments with values back** (C3: "callbacks with values"). A Native takes values, `bind(field)`, string and number literals, and actions without arguments (a row's index bound in). | `check.rs`, `NativeArg` | maps and web view, unless they use the controller pattern (below) |
 | **G6** | **Done** (#30; ferrotwin-posthog pinned exactly in #34): `ferrotwin doctor` lists each capability's `android-dependencies` (its features' too) and `ios-packages`, and `ios-packages` takes `exact = "…"`, written as XcodeGen's `exactVersion`. | — | — |
 | **G7** | **Not needed.** A `FragmentActivity` instead of the generated `ComponentActivity`: from 1.4, androidx.biometric prompts from a `ComponentActivity` (`registerForAuthenticationResult`). | — | — |
-| **G8** | **Done** (#31): ferrotwin.toml `[store] storekit-config = "…"` is copied to the generated project's `StoreKit/` and set as the app scheme's `storeKitConfiguration` (its run action; archives don't use it). docs/using-ferrotwin.md says how. | — | — |
+| **G8** | **Done** (#31): ferrotwin.toml `[store] storekit-config = "…"` is copied to the generated project's `StoreKit/` and set as the app scheme's `storeKitConfiguration` (its run action; archives don't use it). `ferrotwin run ios` and `scripts/ios-flows` put it on the simulator themselves, as neither starts the app through the scheme. docs/using-ferrotwin.md says how. | — | — |
 
 Recommended shapes, for whoever builds them:
 

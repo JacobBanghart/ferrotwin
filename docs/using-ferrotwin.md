@@ -417,6 +417,7 @@ ferrotwin-notifications = "=0.6.1"
 | `ferrotwin-haptics` | tap, warning, error and alarm haptics | — |
 | `ferrotwin-share` | the share sheet with text, a link or files from the data directory; answers the target chosen where the platform says (docs/reference/ferrotwin-share.md) | — |
 | `ferrotwin-secure` | small secrets (tokens, keys) encrypted on the phone, synchronous, gone with the app (docs/reference/ferrotwin-secure.md) | — |
+| `ferrotwin-store` | sell through the App Store and Google Play: consumables, non-consumables and subscriptions, with the store's prices and sheet; a purchase is handed over again until the app finishes it (docs/reference/ferrotwin-store.md) | — (`[store] storekit-config` to test, below) |
 | `ferrotwin-biometrics` | is it the phone's owner: Face ID, Touch ID, Android's biometric prompt, and the PIN or passcode if the app allows it (docs/reference/ferrotwin-biometrics.md) | `[biometrics] face-id-reason` |
 | `ferrotwin-auth` | sign in with an OpenID Connect or OAuth 2 server in the system's sign-in browser, and refresh; the app gets tokens (docs/reference/ferrotwin-auth.md) | `[auth] redirect-scheme` |
 | `ferrotwin-auth-google` | sign in with Google: Android's own account sheet, Google's page in iOS's sign-in browser (its own SDK with the `ios-sdk` feature); the app gets an ID token for its server (docs/reference/ferrotwin-auth-google.md) | `[auth] redirect-scheme`, for ferrotwin-auth; `[auth-google] ios-url-scheme` with `ios-sdk` |
@@ -472,18 +473,25 @@ does this with ferrotwin-apps). When one of them gets an iOS side, its compile e
 
 In-app purchases can run on the simulator without App Store Connect from a StoreKit configuration
 file (Xcode › File › New › StoreKit Configuration File: products, prices, subscriptions).
-ferrotwin.toml names it, relative to the app crate, and `generate` copies it beside the project and
-sets it on the scheme's run action. Archives don't use it. Edit the app's file, not the copy, which
-the next `generate` replaces.
+ferrotwin.toml names it, relative to the app crate. `ferrotwin run ios` has the simulator's App Store
+sell from it, and `generate` sets it on the scheme's run action, for Product › Run in Xcode. Archives
+don't use it. Edit the app's file, not the copies, which the next run replaces.
 
 ```toml
 [store]
 storekit-config = "store/Products.storekit"
 ```
 
-The configuration belongs to the scheme, so it applies when Xcode runs the app: open the generated
-`.xcodeproj` and use Product › Run. `ferrotwin run ios` and Maestro start the app with `simctl`,
-which doesn't go through the scheme; whether StoreKit Testing applies then is not yet verified.
+It stays on that simulator for the app, however it's started (a tap, `simctl`, Maestro), and so do the
+test purchases, until the app is deleted (Maestro's `clearState` does that) or `xcrun simctl erase`. Prices, Ask to Buy and more are in the file's editor in
+Xcode, or its `settings`: `"_askToBuyEnabled": true` makes every purchase wait for a parent, and
+`"_disableDialogs": true` buys without the sheet. On a new simulator the first answer to `entitlements`
+can take minutes, and a purchase shows no sheet before that.
+
+Apple offers this for Xcode's run action and tests only. `ferrotwin run ios` copies the file to where
+Xcode keeps it on the simulator (seen with Xcode 26.6 and the simulators of iOS 26.2, 26.4 and 26.5), so
+another Xcode may need another way. The app has to ask the store something as it starts, as
+ferrotwin-store's `start` does.
 
 ## Android bindings: JNA or JNI
 

@@ -338,6 +338,9 @@ pub fn run_app(project: &Project, release: bool, device: Option<&str>) -> Result
     let _ = Command::new("open").args(["-g", "-a", "Simulator"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
     run(&out, "xcrun", &["simctl", "install", &sim.udid, &app.to_string_lossy()])?;
     let id = &project.config.app.id;
+    if let Some(products) = storekit_config(&out) {
+        sell_from(&sim.udid, id, &products)?;
+    }
     eprintln!("ferrotwin: {id} on {} ({}, {}); its output follows, Ctrl-C stops it", sim.name, sim.runtime, sim.udid);
     let status = Command::new("xcrun")
         .args(["simctl", "launch", "--console-pty", "--terminate-running-process", &sim.udid, id])
@@ -345,6 +348,46 @@ pub fn run_app(project: &Project, release: bool, device: Option<&str>) -> Result
         .map_err(|e| format!("xcrun simctl launch: {e}"))?;
     eprintln!("ferrotwin: {id} ended ({status})");
     Ok(())
+}
+
+/// The app's StoreKit configuration, where `generate` copied it (ferrotwin.toml `[store]
+/// storekit-config`).
+fn storekit_config(out: &Path) -> Option<PathBuf> {
+    let files = std::fs::read_dir(out.join(crate::ios::STOREKIT_DIR)).ok()?;
+    files.flatten().map(|f| f.path()).find(|p| p.extension().is_some_and(|e| e == "storekit"))
+}
+
+/// Has the simulator's App Store sell the products in `config` to the app `id`. Xcode does it for the
+/// scheme's run action only, by a copy in the store's own container on the simulator, which this
+/// makes. (scripts/ios-flows does the same.) The container is there once an app has asked the store
+/// something.
+fn sell_from(udid: &str, id: &str, config: &Path) -> Result<(), String> {
+    let home = std::env::var("HOME").map_err(|_| "no HOME")?;
+    let groups = Path::new(&home).join("Library/Developer/CoreSimulator/Devices").join(udid).join("data/Containers/Shared/AppGroup");
+    if store_folder(&groups).is_none() {
+        output("xcrun", &["simctl", "launch", udid, id])?;
+        for _ in 0..40 {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            if store_folder(&groups).is_some() {
+                break;
+            }
+        }
+    }
+    let Some(store) = store_folder(&groups) else {
+        eprintln!("ferrotwin: warning: [store] storekit-config isn't used: {id} asked the App Store nothing as it started, so the simulator has no place for it yet. Open the app's shop, then run again");
+        return Ok(());
+    };
+    let to = store.join(id);
+    std::fs::create_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?;
+    let to = to.join("Configuration.storekit");
+    std::fs::copy(config, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+    eprintln!("ferrotwin: the simulator's App Store sells what {} says", config.file_name().unwrap_or_default().to_string_lossy());
+    Ok(())
+}
+
+/// The folder of the simulator's App Store for test configurations, in one of its app `groups`.
+fn store_folder(groups: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(groups).ok()?.flatten().map(|group| group.path().join("Documents/Persistence/Octane")).find(|p| p.is_dir())
 }
 
 /// The .app a simulator build of `ferrotwin build ios` made, where Xcode's settings say.
@@ -631,6 +674,25 @@ mod tests {
 
     /// `[ios]`: automatic signing for development, reaching the account, by default; each key
     /// checked; FERROTWIN_IOS_TEAM over the file's team.
+    #[test]
+    fn the_simulators_store_folder_and_the_apps_products() {
+        let root = std::env::temp_dir().join(format!("ferrotwin-ios-octane-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let groups = root.join("AppGroup");
+        assert_eq!(super::store_folder(&groups), None);
+        std::fs::create_dir_all(groups.join("A/Documents")).unwrap();
+        assert_eq!(super::store_folder(&groups), None);
+        let store = groups.join("B/Documents/Persistence/Octane");
+        std::fs::create_dir_all(&store).unwrap();
+        assert_eq!(super::store_folder(&groups), Some(store));
+
+        assert_eq!(super::storekit_config(&root), None);
+        std::fs::create_dir_all(root.join("StoreKit")).unwrap();
+        std::fs::write(root.join("StoreKit/Products.storekit"), "{}").unwrap();
+        assert_eq!(super::storekit_config(&root), Some(root.join("StoreKit/Products.storekit")));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     #[test]
     fn ios_takes_a_team_an_export_and_a_profile() {
         assert_eq!(Signing::from(&sections("[notifications]\nx = \"y\"\n"), None), Ok(Signing { provisioning_updates: true, ..Signing::default() }));

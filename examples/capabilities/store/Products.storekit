@@ -1,0 +1,15 @@
+{
+  "identifier" : "8A1B2C3D",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {"displayPrice" : "0.99", "familyShareable" : false, "internalID" : "6A1B0001", "localizations" : [{"description" : "A bag of coins", "displayName" : "Coins", "locale" : "en_US"}], "productID" : "coins", "referenceName" : "Coins", "type" : "Consumable"},
+    {"displayPrice" : "4.99", "familyShareable" : false, "internalID" : "6A1B0002", "localizations" : [{"description" : "Everything", "displayName" : "Pro", "locale" : "en_US"}], "productID" : "pro", "referenceName" : "Pro", "type" : "NonConsumable"}
+  ],
+  "settings" : {},
+  "subscriptionGroups" : [
+    {"id" : "7A1B0001", "localizations" : [], "name" : "Club", "subscriptions" : [
+      {"adHocOffers" : [], "codeOffers" : [], "displayPrice" : "2.99", "familyShareable" : false, "groupNumber" : 1, "internalID" : "7A1B0002", "introductoryOffer" : null, "localizations" : [{"description" : "Every month", "displayName" : "Club", "locale" : "en_US"}], "productID" : "club", "recurringSubscriptionPeriod" : "P1M", "referenceName" : "Club", "subscriptionGroupID" : "7A1B0001", "type" : "RecurringSubscription"}
+    ]}
+  ],
+  "version" : {"major" : 3, "minor" : 0}
+}

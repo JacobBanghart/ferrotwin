@@ -30,6 +30,7 @@
     - [ferrotwin-share](docs/reference/ferrotwin-share.md)
     - [ferrotwin-sms](docs/reference/ferrotwin-sms.md)
     - [ferrotwin-speech](docs/reference/ferrotwin-speech.md)
+    - [ferrotwin-store](docs/reference/ferrotwin-store.md)
     - [ferrotwin-web](docs/reference/ferrotwin-web.md)
     - [ferrotwin-whisper](docs/reference/ferrotwin-whisper.md)
 

@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use capabilities::{CapabilitiesModel, LockModel, Push, PushModel, SignInModel};
+use capabilities::{CapabilitiesModel, LockModel, Push, PushModel, ShopModel, SignInModel};
 use ferrotwin_auth::{AuthError, AuthPlatform};
 use ferrotwin_auth_apple::{AppleCredential, AppleError, ApplePlatform, AppleState};
 use ferrotwin_auth_google::{GoogleFailure, GooglePlatform, GoogleRequest};
@@ -18,6 +18,7 @@ use ferrotwin_posthog::{Config, PostHogPlatform};
 use ferrotwin_push::{PushMessage, PushPlatform, PushService, PushToken};
 use ferrotwin_share::{ShareItem, ShareOutcome, SharePlatform};
 use ferrotwin_secure::{SecureAccess, SecureError, SecurePlatform, SecureRead};
+use ferrotwin_store::{StoreError, StorePlatform, StoreProduct, StoreProductKind, StoreProductQuery, StorePurchase};
 use ferrotwin_web::{WebClosed, WebContent, WebEvent, WebPlatform, WebSettings};
 
 /// A phone whose pickers stay up until the test answers, as a person choosing does.
@@ -46,6 +47,8 @@ struct Phone {
     jobs: Mutex<Vec<BackgroundJob>>,
     cancelled: Mutex<Vec<String>>,
     finished: Mutex<Vec<(u64, BackgroundOutcome)>>,
+    /// What the store was asked, in order: each question's id, and its words.
+    store: Mutex<Vec<(u64, String)>>,
     /// What push was told, in order.
     push: Mutex<Vec<String>>,
     /// Each biometric prompt shown.
@@ -269,6 +272,24 @@ impl LocationPlatform for Phone {
     }
 }
 
+impl StorePlatform for Phone {
+    fn watch(&self, _: Vec<StoreProductQuery>) {
+        self.store.lock().unwrap().push((0, "watch".into()));
+    }
+    fn products(&self, id: u64, products: Vec<StoreProductQuery>) {
+        self.store.lock().unwrap().push((id, format!("products ×{}", products.len())));
+    }
+    fn purchase(&self, id: u64, product: StoreProductQuery) {
+        self.store.lock().unwrap().push((id, format!("buy {}", product.id)));
+    }
+    fn finish_purchase(&self, id: u64, purchase: StorePurchase) {
+        self.store.lock().unwrap().push((id, format!("finish {} {:?}", purchase.product_id, purchase.kind)));
+    }
+    fn owned(&self, id: u64, sync: bool) {
+        self.store.lock().unwrap().push((id, format!("owned, sync {sync}")));
+    }
+}
+
 /// The installed platforms and the UI thread's queue are the process's: one test at a time.
 static SERIAL: Mutex<()> = Mutex::new(());
 
@@ -290,6 +311,7 @@ fn phone() -> Arc<Phone> {
     ferrotwin_web::install_web_platform(phone.clone());
     ferrotwin_background::install_background_platform(phone.clone());
     ferrotwin_push::install_push_platform(phone.clone());
+    ferrotwin_store::install_store_platform(phone.clone());
     // The data directory: set once, for the process.
     let data = std::env::temp_dir().join(format!("capabilities-model-data-{}", std::process::id()));
     std::fs::create_dir_all(&data).unwrap();
@@ -632,6 +654,81 @@ fn a_prompt_unlocks_and_a_cancelled_one_stays_locked() {
     ferrotwin_biometrics::biometrics_finished(id, None);
     ferrotwin::task::settle();
     assert_eq!((lock.status(), lock.answers_line()), ("Unlocked".into(), "Asked ×2, answered ×2".into()));
+}
+
+#[test]
+fn coins_count_once_for_each_purchase_and_a_lost_one_is_handed_over() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = phone();
+    let shop = ShopModel::shared();
+    let asked = |phone: &Phone| std::mem::take(&mut *phone.store.lock().unwrap());
+    capabilities::sell();
+    asked(&phone);
+
+    shop.look();
+    let looked = asked(&phone);
+    assert_eq!(looked.iter().map(|(_, what)| &**what).collect::<Vec<_>>(), ["products ×3", "owned, sync false"]);
+    let club = StoreProduct {
+        id: "club".into(),
+        kind: StoreProductKind::Subscription,
+        title: "Club".into(),
+        description: String::new(),
+        price: "$2.99".into(),
+        price_micros: 2_990_000,
+        currency: "USD".into(),
+        period: Some("P1M".into()),
+    };
+    let coins = StoreProduct { id: "coins".into(), title: "Coins".into(), price: "$0.99".into(), period: None, ..club.clone() };
+    ferrotwin_store::store_products(looked[0].0, vec![club, coins]);
+    ferrotwin_store::store_owned(looked[1].0, vec![]);
+    ferrotwin::task::settle();
+    assert_eq!((shop.shelf(), shop.owned()), ("Coins: $0.99\nClub: $2.99 each P1M".into(), "Owns nothing".into()));
+
+    shop.buy_coins();
+    ferrotwin_store::store_failed(asked(&phone)[0].0, StoreError::Cancelled);
+    ferrotwin::task::settle();
+    assert_eq!(shop.status(), "Not bought: cancelled");
+
+    let bag = |transaction: &str| StorePurchase {
+        product_id: "coins".into(),
+        kind: StoreProductKind::NonConsumable,
+        transaction_id: transaction.into(),
+        proof: "signed".into(),
+        purchased_at_ms: 0,
+        quantity: 1,
+    };
+    shop.buy_coins();
+    let (id, what) = asked(&phone).remove(0);
+    assert_eq!(what, "buy coins");
+    ferrotwin_store::store_purchased(Some(id), vec![bag("1")]);
+    ferrotwin::task::settle();
+    assert_eq!((shop.status(), shop.coins_line()), ("Finishing coins".into(), "Coins: 1".into()));
+    let (id, what) = asked(&phone).remove(0);
+    assert_eq!(what, "finish coins Consumable");
+    ferrotwin_store::store_finished(id);
+    ferrotwin::task::settle();
+    assert_eq!((shop.status(), shop.coins_line()), ("Bought coins".into(), "Coins: 1".into()));
+
+    // Left unfinished, and handed over again as the next purchase finds it there.
+    shop.set_keep_open(true);
+    ferrotwin_store::store_purchased(None, vec![bag("3")]);
+    ferrotwin::task::settle();
+    assert_eq!((shop.status(), shop.coins_line()), ("Bought coins, not finished".into(), "Coins: 2".into()));
+    shop.set_keep_open(false);
+    asked(&phone);
+    shop.buy_coins();
+    ferrotwin_store::store_failed(asked(&phone)[0].0, StoreError::AlreadyOwned);
+    ferrotwin_store::store_purchased(None, vec![bag("3")]);
+    ferrotwin::task::settle();
+    assert_eq!((shop.status(), shop.coins_line()), ("Finishing coins".into(), "Coins: 2".into()));
+
+    // Paid for before the app was killed.
+    asked(&phone);
+    ferrotwin_store::store_purchased(None, vec![bag("2")]);
+    ferrotwin::task::settle();
+    ferrotwin_store::store_finished(asked(&phone)[0].0);
+    ferrotwin::task::settle();
+    assert_eq!((shop.coins_line(), shop.answers_line()), ("Coins: 3".into(), "Asked ×3, answered ×3, handed over ×3".into()));
 }
 
 #[test]

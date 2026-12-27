@@ -104,6 +104,23 @@ xcrun simctl bootstatus "$udid" -b >/dev/null
 xcrun simctl install "$udid" "$built"
 # What the flows expect on the device (examples/capabilities' address-book contact).
 [ ! -x "$flows_dir/seed" ] || "$flows_dir/seed" ios "$udid"
+# ferrotwin.toml's [store] storekit-config, for the simulator's App Store to sell from: `ferrotwin run
+# ios` does this for an app (crates/ferrotwin-cli/src/ios_ship.rs, `sell_from`). The store's folder is
+# there once an app that uses it has started.
+products=$(find "target/ferrotwin/$(basename "$app")/ios/StoreKit" -name '*.storekit' 2>/dev/null | head -n 1 || true)
+octane=""
+if [ -n "$products" ]; then
+  xcrun simctl launch "$udid" "$id" >/dev/null
+  for _ in $(seq 60); do
+    octane=$(find ~/Library/Developer/CoreSimulator/Devices/"$udid"/data/Containers/Shared/AppGroup -maxdepth 4 -type d -path '*/Documents/Persistence/Octane' 2>/dev/null | head -n 1 || true)
+    [ -z "$octane" ] || break
+    sleep 1
+  done
+  xcrun simctl terminate "$udid" "$id" >/dev/null 2>&1 || true
+  [ -n "$octane" ] || { echo "ios-flows: the simulator's App Store made no folder for $products" >&2; exit 1; }
+fi
+# Before each flow: one with `clearState` installs the app anew, and the store's copy goes with the old.
+sell() { [ -z "$octane" ] || { mkdir -p "$octane/$id" && cp "$products" "$octane/$id/Configuration.storekit"; }; }
 echo "ios-flows: $id ($built) on $udid" >&2
 
 # Maestro's driver (an XCTest runner) is installed on the simulator the first time, which on a cold
@@ -130,6 +147,7 @@ failed=0
 # Maestro's debug output in $out/<attempt>-debug, its screenshots as $out/<attempt>-*.png, and if it
 # fails the screen's hierarchy (the debug output has its screenshot).
 run_flow() {
+  sell
   if [ ! -e "$flows_dir/$1.yaml" ]; then
     MAESTRO="${maestro[*]}" "$flows_dir/$1.sh" ios "$udid" "$out/$2" >"$out/$2.txt" 2>&1 && return
   else

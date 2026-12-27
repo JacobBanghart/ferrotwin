@@ -82,6 +82,7 @@ maestro test flows/
   | `ferrotwin-haptics` | tap, warning, error and alarm haptics |
   | `ferrotwin-share` | the share sheet: text, a link or files, to what the user picks |
   | `ferrotwin-secure` | small secrets encrypted on the phone: the Keychain, the Android Keystore |
+  | `ferrotwin-store` | in-app purchases and subscriptions through the App Store and Google Play |
   | `ferrotwin-biometrics` | is it the phone's owner: Face ID, Touch ID, Android's biometric prompt, or the PIN |
   | `ferrotwin-auth` | sign in with an OpenID Connect or OAuth 2 server, in the system's sign-in browser |
   | `ferrotwin-auth-google` | sign in with Google: Android's account sheet, Google's page on iOS |
@@ -113,9 +114,8 @@ simulator.
 
 ## What's not there yet
 
-- **More capabilities.** There are no maps or in-app purchases yet. Each one has a spec ready
-  to build in [docs/contributing/capabilities/](docs/contributing/capabilities/), and they're
-  ordered in [docs/contributing/](docs/contributing/README.md).
+- **Maps.** Their spec is in [docs/contributing/capabilities/](docs/contributing/capabilities/maps.md).
+- **A purchase from Google Play.** ferrotwin-store has sold only from Xcode's StoreKit Testing.
 - **A real iPhone.** Everything on iOS has run on the simulator only. The .ipa that `--archive`
   signs hasn't been installed on a phone, and `ferrotwin run ios` targets simulators.
 - **iOS's edge swipe back** is unproven: XCTest's synthesized drags don't start it on the

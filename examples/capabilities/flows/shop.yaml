@@ -1,0 +1,21 @@
+# In-app purchases (ferrotwin-store). iOS: the simulator's App Store sells store/Products.storekit
+# (scripts/ios-flows puts it there): bought, cancelled, handed over again after the app was killed
+# before `finish`, and a subscription. Android has no store to test against: with no Google Play
+# account, the app hears that.
+appId: dev.ferrotwin.capabilities
+---
+- launchApp
+- runFlow: subflows/open-shop.yaml
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: shop-shelf
+            text: "No products: .*|The store has none of them"
+          timeout: 30000
+- runFlow:
+    when:
+      platform: iOS
+    file: subflows/shop-ios.yaml

@@ -1,0 +1,107 @@
+# shop.yaml on iOS, from the Shop screen. The simulator remembers what was bought, so a second try
+# starts with that.
+appId: dev.ferrotwin.capabilities
+---
+- extendedWaitUntil:
+    visible:
+      id: shop-shelf
+      text: "Coins: \\$0.99\\s+Pro: \\$4.99\\s+Club: \\$2.99 each P1M"
+    timeout: 30000
+- takeScreenshot: ${OUT}-shelf
+# A new simulator's store takes minutes over its first list of what they own, and until it has that a
+# purchase shows no sheet.
+- extendedWaitUntil:
+    visible:
+      id: shop-owned
+      text: "Owns .*"
+    timeout: 300000
+# Closing the sheet.
+- tapOn:
+    id: shop-coins
+- extendedWaitUntil:
+    visible:
+      id: payment-sheet
+    timeout: 60000
+- takeScreenshot: ${OUT}-sheet
+- tapOn:
+    id: dismiss
+- extendedWaitUntil:
+    visible:
+      id: shop-status
+      text: "Not bought: cancelled"
+    timeout: 30000
+# Bought, delivered, finished; and again, as coins can be.
+- runFlow:
+    file: shop-buy.yaml
+    env: { BUTTON: shop-coins, STATUS: Bought coins }
+- runFlow:
+    file: shop-buy.yaml
+    env: { BUTTON: shop-coins, STATUS: Bought coins }
+- assertVisible:
+    id: shop-coins-count
+    text: "Coins: 2"
+- takeScreenshot: ${OUT}-bought
+# Paid for, and the app killed before `finish`: the next launch is handed it, and the one after isn't.
+- tapOn:
+    id: shop-keep-open
+- runFlow:
+    file: shop-buy.yaml
+    env: { BUTTON: shop-coins, STATUS: "Bought coins, not finished" }
+- launchApp
+- runFlow: open-shop.yaml
+- extendedWaitUntil:
+    visible:
+      id: shop-answers
+      text: Asked ×0, answered ×0, handed over ×1
+    timeout: 30000
+- assertVisible:
+    id: shop-coins-count
+    text: "Coins: 1"
+- takeScreenshot: ${OUT}-handed-over
+- launchApp
+- runFlow: open-shop.yaml
+- extendedWaitUntil:
+    visible:
+      id: shop-shelf
+      text: "Coins: .*"
+    timeout: 30000
+- assertVisible:
+    id: shop-answers
+    text: Asked ×0, answered ×0, handed over ×0
+# What's kept, and a subscription.
+- runFlow:
+    when:
+      notVisible:
+        id: shop-owned
+        text: Owns .*pro
+    commands:
+      - runFlow:
+          file: shop-buy.yaml
+          env: { BUTTON: shop-pro, STATUS: Bought pro }
+- runFlow:
+    when:
+      notVisible:
+        id: shop-owned
+        text: Owns club.*
+    commands:
+      - runFlow:
+          file: shop-buy.yaml
+          env: { BUTTON: shop-club, STATUS: Bought club }
+- extendedWaitUntil:
+    visible:
+      id: shop-owned
+      text: Owns club, pro
+    timeout: 30000
+- takeScreenshot: ${OUT}-owned
+# "Sign in with Apple Account", which the simulator only plays.
+- tapOn:
+    id: shop-restore
+- extendedWaitUntil:
+    visible: Sign in with Apple Account
+    timeout: 30000
+- tapOn: OK
+- extendedWaitUntil:
+    visible:
+      id: shop-owned
+      text: Owns club, pro
+    timeout: 30000
