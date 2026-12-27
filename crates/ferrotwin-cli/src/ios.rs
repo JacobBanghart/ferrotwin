@@ -32,7 +32,7 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
     let app = &project.config.app;
     let product = product_name(&project.package);
 
-    run(&project.dir, "cargo", &["build", "-p", &project.package, "--lib"])?;
+    run(&project.dir, "cargo", &["build", "-p", &project.package_spec, "--lib"])?;
     bindings(project, &out)?;
 
     for capability in &project.capabilities {
@@ -789,7 +789,7 @@ pub(crate) fn prepare(project: &Project, perf: bool, targets: &[&str]) -> Result
     // Swift: without it, cc builds for the SDK's iOS, and the linker warns of each object.
     let deployment_target = format!("IPHONEOS_DEPLOYMENT_TARGET={DEPLOYMENT_TARGET}");
     for target in targets {
-        run(&project.dir, "env", &[&deployment_target, "cargo", "rustc", "-p", &project.package, "--lib", "--release", "--target", target, "--crate-type", "staticlib"])?;
+        run(&project.dir, "env", &[&deployment_target, "cargo", "rustc", "-p", &project.package_spec, "--lib", "--release", "--target", target, "--crate-type", "staticlib"])?;
     }
     run(&out, "xcodegen", &["generate"])?;
     Ok(out)

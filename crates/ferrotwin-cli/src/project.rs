@@ -11,6 +11,10 @@ pub struct Project {
     /// The app crate's directory (where ferrotwin.toml is).
     pub dir: PathBuf,
     pub package: String,
+    /// Its ID, as cargo's metadata has it: a dependency may have the app's name.
+    pub package_id: String,
+    /// What `cargo build -p` takes for it.
+    pub package_spec: String,
     /// The library target's name: lib<name>.so / lib<name>.a, and UniFFI's crate name.
     pub lib: String,
     pub target_dir: PathBuf,
@@ -813,6 +817,8 @@ impl Project {
         Ok(Project {
             dir,
             package: app.name.clone(),
+            package_id: app.id.clone(),
+            package_spec: package_spec(app, &metadata.packages),
             lib,
             target_dir: PathBuf::from(metadata.target_directory),
             config,
@@ -1154,6 +1160,19 @@ struct Package {
     dependencies: Vec<DepSpec>,
 }
 
+/// `app` for `cargo build -p`: its name, unless another package has it too. Its ID only when nothing
+/// shorter will do, as `cargo rustc` takes one with a `[` or `*` of the path in it for a glob.
+fn package_spec(app: &Package, packages: &[Package]) -> String {
+    let namesakes: Vec<_> = packages.iter().filter(|p| p.name == app.name && p.id != app.id).collect();
+    if namesakes.is_empty() {
+        app.name.clone()
+    } else if namesakes.iter().all(|p| p.version != app.version) {
+        format!("{}@{}", app.name, app.version)
+    } else {
+        app.id.clone()
+    }
+}
+
 impl Package {
     /// One of ferrotwin's crates: named `ferrotwin` or `ferrotwin-…`, from ferrotwin's repository (a
     /// crate of that name from elsewhere, a capability someone else publishes, isn't). Releases
@@ -1393,6 +1412,23 @@ mod tests {
         assert!(package("ferrotwin-links", None).ours());
         assert!(!package("ferrotwin-maps", Some("https://github.com/someone/ferrotwin-maps")).ours());
         assert!(!package("serde", None).ours());
+    }
+
+    #[test]
+    fn cargo_is_told_the_app_by_its_name_if_that_will_do() {
+        let package = |id: &str, name: &str, version: &str| {
+            serde_json::from_value::<super::Package>(serde_json::json!({
+                "id": id, "name": name, "version": version, "source": null, "manifest_path": "/x/Cargo.toml", "targets": [], "metadata": null,
+            }))
+            .unwrap()
+        };
+        let spec = |others: Vec<super::Package>| {
+            let packages: Vec<_> = [package("app-id", "plain", "0.1.0")].into_iter().chain(others).collect();
+            super::package_spec(&packages[0], &packages)
+        };
+        assert_eq!(spec(vec![package("a", "uniffi", "0.1.0")]), "plain");
+        assert_eq!(spec(vec![package("a", "plain", "0.2.3")]), "plain@0.1.0");
+        assert_eq!(spec(vec![package("a", "plain", "0.2.3"), package("b", "plain", "0.1.0")]), "app-id");
     }
 
     /// The Android project takes what a crate declares only for its features: without

@@ -91,12 +91,12 @@ pub fn generate(project: &Project, options: &Options) -> Result<PathBuf, String>
     project.check_natives(&crate::project::ANDROID_NATIVES, ferrotwin_dsl::kotlin::native_stubs)?;
     let pins = crate::pins::load(&project.config.sections)?;
     let out = project.out_dir("android");
-    let package = project.package.as_str();
+    let package = format!("--package={}", project.package_spec);
 
     let kind = crate::jni::Bindings::of(&project.config.sections)?;
 
     // The host library, which the bindings are generated from, and the device libraries.
-    run(&project.dir, "cargo", &["build", "-p", package, "--lib"])?;
+    run(&project.dir, "cargo", &["build", &package, "--lib"])?;
     // JNI bindings: generated from the sources, with the scaffolding the app crate compiles.
     let kotlin_bindings = out.join("bindings/src/main/kotlin");
     let jni = match kind {
@@ -123,7 +123,9 @@ pub fn generate(project: &Project, options: &Options) -> Result<PathBuf, String>
     if cxx {
         ndk.push("--link-libcxx-shared");
     }
-    ndk.extend(["-o", &jni_libs_arg, "build", "-p", package, "--lib", "--release"]);
+    // In one word: cargo-ndk 4.1 looks up the value of a `-p` by name, and panics at `name@version`.
+    // It takes the manifest of the directory it runs in, the app's.
+    ndk.extend(["-o", &jni_libs_arg, "build", &package, "--lib", "--release"]);
     // With JNI bindings the app's root screen includes the scaffolding (ferrotwin_dsl::JNI_SCAFFOLDING).
     let scaffolding = jni.as_ref().map(|(path, _)| path.as_os_str()).unwrap_or_default();
     let mut env = vec![(ferrotwin_dsl::JNI_SCAFFOLDING, scaffolding)];
@@ -215,7 +217,7 @@ pub fn generate(project: &Project, options: &Options) -> Result<PathBuf, String>
         "{HEADER}\npluginManagement {{\n    repositories {{\n        google()\n        mavenCentral()\n        gradlePluginPortal()\n    }}\n}}\n\n\
          dependencyResolutionManagement {{\n    repositories {{\n        google()\n        mavenCentral()\n{repositories}    }}\n}}\n\n\
          rootProject.name = {}\ninclude({})\n",
-        kotlin_str(package),
+        kotlin_str(&project.package),
         modules.join(", ")
     ))?;
     write(&out.join("build.gradle.kts"), format!(
