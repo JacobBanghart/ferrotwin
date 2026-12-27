@@ -32,6 +32,7 @@ is breaking: docs/versioning.md's table, and `scripts/semver-check` for the Rust
    It checks the branch, the clean tree, that the tag is new and after the last one, that every
    crate takes the workspace's version, that `[Unreleased]` has entries and no **Breaking**
    group in a non-breaking release; sets `[workspace.package] version` (and Cargo.lock);
+   sets the version an app writes in the docs and the crates' READMEs (not in this file);
    moves `[Unreleased]` to `## [0.2.0] - <date>`; runs `scripts/verify` (the tests and goldens,
    the editor check, the Linux Swift check, every example's Gradle build, the semver check
    against the last tag); then commits `Release v0.5.0` and tags it, with the changelog
