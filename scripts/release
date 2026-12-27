@@ -59,6 +59,7 @@ fi
 echo "release: $tag from $branch at $(git rev-parse --short HEAD) (now $current; last release ${previous:-none}; Rust API against ${SEMVER_BASE:-nothing})"
 
 # -- the version, everywhere ------------------------------------------------------------------
+pinned=()
 edit() {
   sed -i "/^\[workspace.package\]/,/^\[/s/^version = \".*\"/version = \"$version\"/" Cargo.toml
   # The crates' dependencies on each other: exactly this release (crates.io needs a version).
@@ -66,6 +67,11 @@ edit() {
   # Cargo.lock: the workspace's own packages take the new version (no other change: --offline,
   # and nothing else is updated).
   mise exec -- cargo update --workspace --offline -q
+  # The version an app writes, in the docs and the crates' READMEs. Not in releasing.md, whose is an
+  # example, and not where the text says since when something is so ("From 0.6.0").
+  local written="(ferrotwin[a-z-]* = (\\{ version = )?\"=|version =|tag = \"v|--tag v|(# |\`)ferrotwin )${current//./\\.}\\b"
+  mapfile -t pinned < <(git grep -lE "$written" -- '*.md' ':!CHANGELOG.md' ':!docs/releasing.md')
+  [ ${#pinned[@]} -eq 0 ] || sed -i -E "s/$written/\\1$version/g" "${pinned[@]}"
   # CHANGELOG.md: [Unreleased] becomes the release, under a new, empty [Unreleased].
   python3 -I - "$version" "$(date +%Y-%m-%d)" <<'PY'
 import sys
@@ -75,7 +81,7 @@ text = text.replace("## [Unreleased]\n", f"## [Unreleased]\n\n## [{version}] - {
 open("CHANGELOG.md", "w").write(text)
 PY
 }
-restore() { git checkout -q -- Cargo.toml Cargo.lock CHANGELOG.md 2>/dev/null || true; }
+restore() { git checkout -q -- Cargo.toml Cargo.lock CHANGELOG.md ${pinned[@]+"${pinned[@]}"} 2>/dev/null || true; }
 
 if [ -n "${CHECK:-}" ]; then trap restore EXIT; fi
 edit
@@ -92,7 +98,7 @@ if [ -n "${CHECK:-}" ]; then
 fi
 
 # -- the commit and the tag -------------------------------------------------------------------
-git add Cargo.toml Cargo.lock CHANGELOG.md
+git add Cargo.toml Cargo.lock CHANGELOG.md ${pinned[@]+"${pinned[@]}"}
 git commit -q -m "Release $tag"
 notes=$(awk -v v="$version" '$0 ~ "^## \\[" v "\\]" { on = 1; next } /^## \[/ { on = 0 } on' CHANGELOG.md)
 # verbatim: the changelog's "### Breaking" lines aren't comments.

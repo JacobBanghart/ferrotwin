@@ -7,6 +7,9 @@ Swift or Kotlin for it.
 
 A crate of its own, so that an app without it doesn't ask for the entitlement.
 
+**Not tried yet**: a sign-in that succeeds, and one taken back later. They need an Apple Account on the
+device. What was tried is a simulator without one: the button, iOS asking for an account, and leaving it.
+
 ## Setting it up
 
 ```toml

@@ -173,7 +173,10 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
         format!("        CODE_SIGN_ENTITLEMENTS: {product}.entitlements\n")
     };
     // Swift packages the capabilities use, each linked to the app.
-    let packages = swift_packages(&project.capabilities)?;
+    let (packages, differences) = swift_packages(&project.capabilities);
+    for difference in differences {
+        eprintln!("warning: {difference}");
+    }
     let (packages_section, dependencies) = if packages.is_empty() {
         (String::new(), String::new())
     } else {
@@ -515,26 +518,28 @@ fn privacy_manifest(project: &Project, shape: &Shape) -> String {
 }
 
 /// The Swift packages of the app's capabilities, each once. Two that want one package differently
-/// can't both have it.
-fn swift_packages(capabilities: &[crate::project::Capability]) -> Result<Vec<&crate::project::SwiftPackage>, String> {
+/// can't both have it: the first one's is taken, and what to say about it is the second list.
+fn swift_packages(capabilities: &[crate::project::Capability]) -> (Vec<&crate::project::SwiftPackage>, Vec<String>) {
+    let version = |p: &crate::project::SwiftPackage| p.version().map_or_else(|e| e, |v| v.to_string());
+    let mut differences = Vec::new();
     let mut packages: Vec<(&str, &crate::project::SwiftPackage)> = Vec::new();
     for (capability, package) in capabilities.iter().flat_map(|c| c.ios_packages().map(move |p| (c.package.as_str(), p))) {
         match packages.iter().find(|(_, p)| p.name == package.name) {
             None => packages.push((capability, package)),
             Some((_, same)) if *same == package => {}
             Some((first, other)) => {
-                return Err(format!(
-                    "{first} and {capability} both bring the Swift package {}, and not the same one: {} {}, and {} {}",
+                differences.push(format!(
+                    "{first} and {capability} both bring the Swift package {}, and not the same one: {} {}, and {} {}. The app gets {first}'s",
                     package.name,
                     other.url,
-                    other.version()?,
+                    version(other),
                     package.url,
-                    package.version()?
+                    version(package)
                 ))
             }
         }
     }
-    Ok(packages.into_iter().map(|(_, p)| p).collect())
+    (packages.into_iter().map(|(_, p)| p).collect(), differences)
 }
 
 /// A Swift package in project.yml: `exactVersion` pins it, `from` lets SwiftPM take a later one
@@ -1194,7 +1199,7 @@ mod tests {
         let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
         let mut project = crate::project::Project::load(&examples.join("capabilities")).unwrap();
         let has = |project: &crate::project::Project| {
-            let packages = super::swift_packages(&project.capabilities).unwrap();
+            let (packages, _) = super::swift_packages(&project.capabilities);
             let plist = super::with_fragments(project, "", "").unwrap().unwrap_or_default();
             (
                 packages.iter().any(|p| p.name == "GoogleSignIn"),
@@ -1215,7 +1220,7 @@ mod tests {
         let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
         let mut project = crate::project::Project::load(&examples.join("capabilities")).unwrap();
         let has = |project: &crate::project::Project| {
-            let packages = super::swift_packages(&project.capabilities).unwrap();
+            let (packages, _) = super::swift_packages(&project.capabilities);
             let plist = super::with_fragments(project, "", "").unwrap().unwrap_or_default();
             (
                 packages.iter().any(|p| p.name == "FirebaseMessaging"),
@@ -1228,7 +1233,8 @@ mod tests {
         assert_eq!(has(&project), (true, true, true));
     }
 
-    /// One package two capabilities bring is there once; at two versions it's an error that names both.
+    /// One package two capabilities bring is there once; at two versions it's the first one's, with a
+    /// warning that names both.
     #[test]
     fn capabilities_agree_on_a_swift_package() {
         let capability = |package: &str, version: &str| {
@@ -1239,9 +1245,16 @@ mod tests {
             .unwrap();
             crate::project::Capability { package: package.into(), crate_name: package.into(), dir: std::path::PathBuf::new(), meta, features: Default::default() }
         };
-        assert_eq!(super::swift_packages(&[capability("a", "1.0.0"), capability("b", "1.0.0")]).unwrap().len(), 1);
-        let error = super::swift_packages(&[capability("a", "1.0.0"), capability("b", "2.0.0")]).unwrap_err();
-        assert!(error.starts_with("a and b both bring the Swift package Sdk") && error.contains("1.0.0") && error.contains("2.0.0"), "{error}");
+        let same = [capability("a", "1.0.0"), capability("b", "1.0.0")];
+        let (packages, differences) = super::swift_packages(&same);
+        assert_eq!((packages.len(), differences.len()), (1, 0));
+        // The first one's, as in 0.6.0, and said.
+        let different = [capability("a", "1.0.0"), capability("b", "2.0.0")];
+        let (packages, differences) = super::swift_packages(&different);
+        assert_eq!(packages.len(), 1);
+        assert!(super::package_yml(packages[0]).unwrap().contains("exactVersion: \"1.0.0\""));
+        let said = &differences[0];
+        assert!(said.starts_with("a and b both bring the Swift package Sdk") && said.contains("1.0.0") && said.contains("2.0.0") && said.ends_with("The app gets a's"), "{said}");
     }
 
     /// ferrotwin-whisper's whisper.cpp is C++ on Accelerate: an app with it links libc++ and the

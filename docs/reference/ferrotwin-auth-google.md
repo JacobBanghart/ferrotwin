@@ -8,6 +8,9 @@ gets an ID token for its server to verify. The app has no Kotlin or Swift for it
 
 A crate of its own, so that an app without it has none of Google's libraries.
 
+**Not tried yet**: a sign-in that succeeds, which needs a Google Cloud project's OAuth clients. What was
+tried is a made-up client: Google's own error page on iOS, the account sheet on Android, and leaving them.
+
 ## Setting it up
 
 ```toml

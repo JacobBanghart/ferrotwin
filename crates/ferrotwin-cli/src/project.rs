@@ -307,6 +307,19 @@ fn check_icon_background(app: &AppConfig) -> Result<(), String> {
     }
 }
 
+/// The settings of ferrotwin's own capabilities that are checked closer than being there: only in an app
+/// with the capability, by `ours` (ferrotwin's crates in it). Another crate's may have the section's
+/// name, with keys of its own.
+fn check_sections(config: &Config, ours: &[&str]) -> Result<(), String> {
+    type Check = fn(&Config) -> Result<(), String>;
+    let checks: [(&str, Check); 3] = [
+        ("ferrotwin-auth", check_redirect_scheme),
+        ("ferrotwin-auth-google", check_google_scheme),
+        ("ferrotwin-push", check_firebase_on_ios),
+    ];
+    checks.iter().filter(|(package, _)| ours.contains(package)).try_for_each(|(_, check)| check(config))
+}
+
 /// ferrotwin-auth's `[auth] redirect-scheme`: one Android matches (it compares them as written, and
 /// browsers send them in lower case), and the redirect's alone. As one of `links` too, Android would
 /// ask the person which of the app's two activities is meant.
@@ -668,9 +681,6 @@ impl Project {
         check_id(&config.app.id)?;
         check_min_sdk(config.app.min_sdk).map_err(|e| format!("{}: {e}", config_path.display()))?;
         check_icon_background(&config.app).map_err(|e| format!("{}: {e}", config_path.display()))?;
-        check_redirect_scheme(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
-        check_google_scheme(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
-        check_firebase_on_ios(&config).map_err(|e| format!("{}: {e}", config_path.display()))?;
         if config.app.start_in_background && config.app.start.is_none() {
             return Err(format!("{}: start-in-background = true, but there's no start to run", config_path.display()));
         }
@@ -754,6 +764,8 @@ impl Project {
             .map(Package::resolved)
             .collect();
         family.sort_by(|a, b| (a.name != "ferrotwin", &a.name).cmp(&(b.name != "ferrotwin", &b.name)));
+        let ours: Vec<&str> = family.iter().map(|p| p.name.as_str()).collect();
+        check_sections(&config, &ours).map_err(|e| format!("{}: {e}", config_path.display()))?;
         let wanted = app.dependencies.iter().find(|d| d.name == "ferrotwin").map(DepSpec::wanted);
         let mut uniffi: Vec<String> =
             metadata.packages.iter().filter(|p| p.name == "uniffi" && seen.contains(p.id.as_str())).map(|p| p.version.clone()).collect();
@@ -1487,6 +1499,21 @@ mod tests {
         }
         assert!(check("[auth]\nredirect-scheme = \"com.example.links\"\n").unwrap_err().contains("in `links` too"));
         assert!(check("[auth]\nredirect_scheme = \"com.example.app\"\n").unwrap_err().contains("[auth] has no `redirect_scheme`"));
+    }
+
+    /// A section is checked for the capability it belongs to: another crate's `auth` has its own keys.
+    #[test]
+    fn a_section_is_checked_only_for_its_capability() {
+        let app = "[app]\nid = \"com.example.app\"\nname = \"App\"\nversion = \"1.0\"\nbuild = 1\nroot = \"Home\"\n";
+        for (package, section) in [
+            ("ferrotwin-auth", "[auth]\nclient-id = \"a\"\n"),
+            ("ferrotwin-auth-google", "[auth-google]\nclient-id = \"a\"\n"),
+            ("ferrotwin-push", "[push]\nios-firebase-app-id = \"a\"\n"),
+        ] {
+            let config = toml::from_str(&format!("{app}{section}")).unwrap();
+            assert_eq!(check_sections(&config, &["ferrotwin", "acme-auth"]), Ok(()), "{package}");
+            assert!(check_sections(&config, &["ferrotwin", package]).is_err(), "{package}");
+        }
     }
 
     #[test]

@@ -11,6 +11,10 @@ app has its settings in ferrotwin.toml and its handlers in Rust.
 
 The server calls two APIs, APNs' and FCM's, unless iOS has FCM too; each token says which one it's for.
 
+**Not tried yet**: a registration that succeeds, and a message sent by APNs or FCM themselves. They need
+their accounts and a phone. What was tried is messages handed to an iOS simulator and an Android
+emulator: in front, in the background, at a cold start, and tapped (data in the background on Android only).
+
 ## Setting it up
 
 ```toml

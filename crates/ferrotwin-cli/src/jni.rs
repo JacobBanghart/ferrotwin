@@ -110,7 +110,7 @@ pub fn generate(project: &Project, kotlin_out: &Path) -> Result<(PathBuf, Vec<St
         .manifest_path(project.dir.join("Cargo.toml"))
         .exec()
         .map_err(|e| format!("uniffi (jni): cargo metadata: {e}"))?;
-    let app_deps: Vec<String> = metadata
+    let app_deps: Vec<(cargo_metadata::PackageId, String)> = metadata
         .packages
         .iter()
         .find(|p| p.name.as_str() == project.package)
@@ -153,10 +153,13 @@ pub fn generate(project: &Project, kotlin_out: &Path) -> Result<(PathBuf, Vec<St
         }
         let screens = uses("ferrotwin") || uses("ferrotwin-macros");
         let app = package.name.as_str() == project.package;
-        if !app && !app_deps.contains(&package.name.replace('-', "_")) {
-            indirect.push(package.name.to_string());
+        // As UniFFI's loader finds it: a package without one (a proc macro) has no bindings.
+        let Some(lib) = package.targets.iter_mut().find(|t| t.is_lib() || t.is_rlib() || t.is_cdylib() || t.is_staticlib()) else { continue };
+        // By the library's name: `[lib] name` can make it another than the package's.
+        let name = lib.name.replace('-', "_");
+        if !app && !app_deps.contains(&(package.id.clone(), name.clone())) {
+            indirect.push((package.name.to_string(), name));
         }
-        let Some(lib) = package.targets.iter_mut().find(|t| t.is_lib() || t.is_cdylib()) else { continue };
         crates.push(lib.name.replace('-', "_"));
         if (screens || app)
             && let Some(src_path) = expand_crate(&lib.src_path, &expanded_root.join(lib.name.replace('-', "_")), app)?
@@ -174,9 +177,10 @@ pub fn generate(project: &Project, kotlin_out: &Path) -> Result<(PathBuf, Vec<St
     let loader = BindgenLoader::new(paths, global).with_target(Some(TARGET.into()));
     let metadata = loader.load_metadata(&source).map_err(|e| format!("uniffi (jni): {e:#}"))?;
     let root = loader.load_pipeline_initial_root(&source, metadata).map_err(|e| format!("uniffi (jni): {e:#}"))?;
-    // The scaffolding names each crate (`::ferrotwin_links::…`) from inside the app's.
+    // The scaffolding names each crate with bindings (`::ferrotwin_links::…`) from inside the app's.
+    indirect.retain(|(_, library)| root.namespaces.values().any(|n| n.crate_name.replace('-', "_") == *library));
     if !indirect.is_empty() {
-        let list: Vec<&str> = indirect.iter().map(|c| c.as_str()).collect();
+        let list: Vec<&str> = indirect.iter().map(|(package, _)| package.as_str()).collect();
         return Err(format!(
             "JNI bindings (the default): the app crate compiles the bindings' scaffolding, which names every UniFFI crate in the app; add {} to its [dependencies] (the same version or source it has now), or stay on JNA with ferrotwin.toml's [android] bindings = \"jna\"",
             list.join(", ")
@@ -200,11 +204,11 @@ pub fn generate(project: &Project, kotlin_out: &Path) -> Result<(PathBuf, Vec<St
     Ok((scaffolding, packages))
 }
 
-/// The crates the library of `node` can name, as `::name`: not the ones only its tests have, nor one
+/// The crates the library of `node` can name, each with the name it writes, as `::name`: not the ones only its tests have, nor one
 /// that's optional and off (it has no edge here), and one it renames by its new name.
-fn nameable(node: &cargo_metadata::Node) -> Vec<String> {
+fn nameable(node: &cargo_metadata::Node) -> Vec<(cargo_metadata::PackageId, String)> {
     let built = node.deps.iter().filter(|d| d.dep_kinds.iter().any(|k| k.kind == cargo_metadata::DependencyKind::Normal));
-    built.map(|d| d.name.replace('-', "_")).collect()
+    built.map(|d| (d.pkg.clone(), d.name.replace('-', "_"))).collect()
 }
 
 /// The generated scaffolding as the app crate compiles it: its runtime through ferrotwin (the app
@@ -367,16 +371,24 @@ mod tests {
     }
 
     /// A crate that only the app's tests use, or that it renames, can't be named by its library: the
-    /// error that asks for it under [dependencies] has to come.
+    /// error that asks for it under [dependencies] has to come. A crate goes by its library's name, and
+    /// another crate given that name isn't it.
     #[test]
     fn what_the_library_can_name() {
-        let dep = |name: &str, kind: Option<&str>| serde_json::json!({"name": name, "pkg": name, "dep_kinds": [{"kind": kind, "target": null}]});
+        let dep = |name: &str, package: &str, kind: Option<&str>| serde_json::json!({"name": name, "pkg": package, "dep_kinds": [{"kind": kind, "target": null}]});
         let node: cargo_metadata::Node = serde_json::from_value(serde_json::json!({
             "id": "app 1.0.0", "dependencies": [], "features": [],
-            "deps": [dep("ferrotwin_auth", None), dep("ferrotwin_http", Some("dev")), dep("links", None)],
+            "deps": [
+                dep("ferrotwin_auth", "ferrotwin-auth", None),
+                dep("ferrotwin_http", "ferrotwin-http", Some("dev")),
+                dep("links", "ferrotwin-links", None),
+                dep("core_ffi", "acme-core", None),
+            ],
         }))
         .unwrap();
-        assert_eq!(nameable(&node), ["ferrotwin_auth", "links"]);
+        let named: Vec<(String, String)> = nameable(&node).into_iter().map(|(id, name)| (id.repr, name)).collect();
+        let named: Vec<(&str, &str)> = named.iter().map(|(id, name)| (id.as_str(), name.as_str())).collect();
+        assert_eq!(named, [("ferrotwin-auth", "ferrotwin_auth"), ("ferrotwin-links", "links"), ("acme-core", "core_ffi")]);
     }
 
     /// The scaffolding as the app compiles it: ferrotwin's runtime path and class cache, the class
