@@ -27,7 +27,8 @@ fn promised() -> String {
     promise.split('|').nth(1).unwrap().to_owned()
 }
 
-/// Every capability's `<crate>/<platform dir>/…<extension>` (not the runtime's own).
+/// Every capability's `<crate>/<platform dir>/…<extension>` (not the runtime's own), whatever folder
+/// under it: a feature's Kotlin has its own.
 fn adapters(dir: &str, extension: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for entry in std::fs::read_dir(root().join("crates")).unwrap() {
@@ -45,7 +46,7 @@ fn adapters(dir: &str, extension: &str) -> Vec<PathBuf> {
 fn the_adapters_use_only_what_the_versioning_doc_promises() {
     let promised = promised();
     let mut used = Vec::new();
-    for file in adapters("android/kotlin", "kt") {
+    for file in adapters("android", "kt") {
         let source = std::fs::read_to_string(&file).unwrap();
         let names = source.lines().filter_map(|l| l.strip_prefix("import dev.ferrotwin.runtime."));
         used.extend(names.map(str::to_owned));

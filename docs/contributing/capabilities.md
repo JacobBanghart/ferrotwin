@@ -64,6 +64,7 @@ crates/ferrotwin-<name>/
   android/
     AndroidManifest.xml           permissions, services, receivers, providers, <queries>
     kotlin/dev/ferrotwin/<name>/     Twin<Name>.kt with `object Twin<Name> { fun install(application) }`
+    kotlin-<feature>/, kotlin-no-<feature>/   optional: only with that Cargo feature on, and only without
     res/                          optional: drawables, xml (a FileProvider's paths, say)
     proguard-rules.pro            optional: R8 rules for classes only native code reaches
     network-security.xml          optional, only with a feature that sets `network-security`
@@ -79,7 +80,7 @@ What the CLI does with each (all in `crates/ferrotwin-cli/src/`):
 
 | File or key | Android | iOS |
 |---|---|---|
-| `android/kotlin/`, `android/res/` | copied into a Gradle module of its own, `:ferrotwin-<name>` (`android.rs`, the loop over `project.capabilities`) | — |
+| `android/kotlin/` (with a feature's `kotlin-<feature>/` or `kotlin-no-<feature>/`), `android/res/` | copied into a Gradle module of its own, `:ferrotwin-<name>` (`android.rs`, the loop over `project.capabilities`) | — |
 | `android/AndroidManifest.xml` | that module's manifest; Gradle's manifest merger puts its permissions, services and receivers into the app's | — |
 | `android/proguard-rules.pro` | the module's `consumerProguardFiles`, kept by the app's R8 | — |
 | `ios/*.swift` | — | copied to `Sources/ferrotwin-<name>/`, compiled into the app's one Swift module (`ios.rs`, `generate`) |
@@ -95,7 +96,7 @@ What the CLI does with each (all in `crates/ferrotwin-cli/src/`):
 | `android-compose` | the module gets Compose (the runtime's, and a capability's views) | — |
 | `android-views`, `ios-views` | `@Composable` functions in its `android/kotlin/`, in the package of its `android-namespace`, that a screen shows with `Native("Name", …)`: `check_natives` finds them there, and a screen showing one imports it (`import <namespace>.<Name>`), so the file's `package` is the namespace. Public (not `internal` or `private`: the app is another module). `android-views` needs `android-compose = true` | SwiftUI views (`struct Name: View`) in its `ios/`, found the same way, not `private` or `fileprivate`; the app's one Swift module needs no import |
 | `android-cxx-shared` | `cargo ndk --link-libcxx-shared`: the NDK's `libc++_shared.so` ships beside the app's library (native C++ inside, ferrotwin-whisper's whisper.cpp) | — |
-| `android-features.<feature>` | dependencies, repositories, network-security and `permissions` (`<uses-permission>` in the app's own manifest) only when the app turns that Cargo feature on (ferrotwin-http's `platform-verifier`, ferrotwin-contacts' `address-book`). A permission only some of a capability's API needs goes here, not in its module's manifest, which every app would merge | — |
+| `android-features.<feature>` | dependencies, repositories, network-security and `permissions` (`<uses-permission>` in the app's own manifest) only when the app turns that Cargo feature on (ferrotwin-http's `platform-verifier`, ferrotwin-contacts' `address-book`). A permission only some of a capability's API needs goes here, not in its module's manifest, which every app would merge. With `kotlin = true`, `android/kotlin-<feature>/` is compiled with the capability's own Kotlin only in an app that turns the feature on, and `android/kotlin-no-<feature>/` only in the others, for what the rest calls (ferrotwin-contacts' `AddressBook`). A view of `android-views` can be in them, in both | — |
 | `ios-install` | — | `<that>()` in `TwinApp.init` |
 | `ios-delegate` | — | a Swift expression for the capability's `TwinApplicationDelegate` (`TwinPush.delegate`). With one, App.swift gives the app a `TwinAppDelegate` (`@UIApplicationDelegateAdaptor`) that forwards the remote-notification registration (the device token, or the error) and remote notifications to each, in their packages' name order; the first that returns true from `didReceiveRemoteNotification` calls the completion, and with none it's `.noData`. The protocol is generated with it, so only an app with such a capability has it |
 | `ios-frameworks` | — | `-framework` linker flags |
@@ -429,7 +430,7 @@ is a response, not an error (`ferrotwin_http::Response`), and a cancel is not a 
 exceptions are caught in the adapter and mapped, never thrown across UniFFI: as we read UniFFI, a
 Kotlin exception out of a foreign trait method whose Rust signature has no `Result` reaches Rust
 as an unexpected-callback error, which panics. Put `runCatching` around the risky part, as
-`TwinContacts.read` does. The message in `Failed { message }` is for the log and bug reports, not
+`AddressBook.read` does. The message in `Failed { message }` is for the log and bug reports, not
 for showing to the user.
 
 ### 4. Threading: what runs where

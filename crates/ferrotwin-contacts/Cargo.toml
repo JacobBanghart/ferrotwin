@@ -34,6 +34,8 @@ ios-frameworks = ["ContactsUI"]
 # asks with it, so the system shows one prompt for the contacts group.
 [package.metadata.ferrotwin.android-features.address-book]
 permissions = ["android.permission.READ_CONTACTS", "android.permission.WRITE_CONTACTS"]
+# AddressBook.kt: in android/kotlin-address-book, and an empty one in android/kotlin-no-address-book.
+kotlin = true
 
 # find reads the address book through CNContactStore, which iOS allows only with a usage string
 # (the pickers need none). Required with the feature: ferrotwin.toml [contacts] contacts-reason.
