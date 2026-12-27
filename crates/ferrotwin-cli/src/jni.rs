@@ -113,27 +113,16 @@ pub fn generate(project: &Project, kotlin_out: &Path) -> Result<(PathBuf, Vec<St
     let app_deps: Vec<(cargo_metadata::PackageId, String)> = metadata
         .packages
         .iter()
-        .find(|p| p.name.as_str() == project.package)
+        .find(|p| p.id.repr == project.package_id)
         .and_then(|app| metadata.resolve.as_ref()?.nodes.iter().find(|n| n.id == app.id))
         .map(nameable)
         .unwrap_or_default();
     // The packages in the app: its dependencies' closure (not the rest of a workspace's).
-    let mut closure = std::collections::HashSet::new();
-    if let Some(resolve) = &metadata.resolve {
-        let nodes: std::collections::HashMap<_, _> = resolve.nodes.iter().map(|n| (&n.id, n)).collect();
-        let mut todo: Vec<_> = metadata.packages.iter().filter(|p| p.name.as_str() == project.package).map(|p| p.id.clone()).collect();
-        while let Some(id) = todo.pop() {
-            if closure.insert(id.clone())
-                && let Some(node) = nodes.get(&id)
-            {
-                let shipped = node.deps.iter().filter(|d| d.dep_kinds.iter().any(|k| k.kind == cargo_metadata::DependencyKind::Normal));
-                todo.extend(shipped.map(|d| d.pkg.clone()));
-            }
-        }
-    }
+    let closure = shipped_from(&metadata, &project.package_id, |_| true);
     // UniFFI's loader walks each package's dependencies by name, whatever their kind: a
     // dev-dependency, or an optional one that's off, would be parsed and named by the scaffolding
     // without being built. It sees only what ships.
+    drop_namesakes(&mut metadata, &project.package_id)?;
     let shipped: std::collections::HashSet<String> =
         metadata.packages.iter().filter(|p| closure.contains(&p.id)).map(|p| p.name.to_string()).collect();
     for package in metadata.packages.iter_mut() {
@@ -152,7 +141,7 @@ pub fn generate(project: &Project, kotlin_out: &Path) -> Result<(PathBuf, Vec<St
             continue;
         }
         let screens = uses("ferrotwin") || uses("ferrotwin-macros");
-        let app = package.name.as_str() == project.package;
+        let app = package.id.repr == project.package_id;
         // As UniFFI's loader finds it: a package without one (a proc macro) has no bindings.
         let Some(lib) = package.targets.iter_mut().find(|t| t.is_lib() || t.is_rlib() || t.is_cdylib() || t.is_staticlib()) else { continue };
         // By the library's name: `[lib] name` can make it another than the package's.
@@ -202,6 +191,51 @@ pub fn generate(project: &Project, kotlin_out: &Path) -> Result<(PathBuf, Vec<St
     packages.sort();
     packages.dedup();
     Ok((scaffolding, packages))
+}
+
+/// `app` and what it's built with, by way of packages that `through` lets in.
+fn shipped_from(
+    metadata: &cargo_metadata::Metadata,
+    app: &str,
+    through: impl Fn(&cargo_metadata::PackageId) -> bool,
+) -> std::collections::HashSet<cargo_metadata::PackageId> {
+    let mut closure = std::collections::HashSet::new();
+    let Some(resolve) = &metadata.resolve else { return closure };
+    let nodes: std::collections::HashMap<_, _> = resolve.nodes.iter().map(|n| (&n.id, n)).collect();
+    let mut todo: Vec<_> = resolve.nodes.iter().map(|n| &n.id).filter(|id| id.repr == app).collect();
+    while let Some(id) = todo.pop() {
+        if through(id)
+            && closure.insert(id.clone())
+            && let Some(node) = nodes.get(id)
+        {
+            let shipped = node.deps.iter().filter(|d| d.dep_kinds.iter().any(|k| k.kind == cargo_metadata::DependencyKind::Normal));
+            todo.extend(shipped.map(|d| &d.pkg));
+        }
+    }
+    closure
+}
+
+/// Leaves the packages with the app's own name out of what UniFFI's loader sees: it goes by name (`-`
+/// and `_` the same), and would take one for the app. `plain`, say, which UniFFI itself depends on.
+fn drop_namesakes(metadata: &mut cargo_metadata::Metadata, app: &str) -> Result<(), String> {
+    let Some(name) = metadata.packages.iter().find(|p| p.id.repr == app).map(|p| p.name.replace('-', "_")) else { return Ok(()) };
+    let namesakes: std::collections::HashSet<_> =
+        metadata.packages.iter().filter(|p| p.id.repr != app && p.name.replace('-', "_") == name).map(|p| p.id.clone()).collect();
+    // One with UniFFI bindings, or the only way to a crate with them: they'd be missing, without a word.
+    let whole = shipped_from(metadata, app, |_| true);
+    let left = shipped_from(metadata, app, |id| !namesakes.contains(id));
+    let exports = |p: &&cargo_metadata::Package| p.dependencies.iter().any(|d| d.name == "uniffi" && d.kind == cargo_metadata::DependencyKind::Normal);
+    if let Some(lost) = metadata.packages.iter().filter(|p| whole.contains(&p.id) && !left.contains(&p.id)).find(exports) {
+        return Err(format!(
+            "the app and a crate it depends on are both named {name}, and the bindings of {} ({}) come by way of that crate: rename one of the two",
+            lost.name, lost.manifest_path
+        ));
+    }
+    metadata.packages.retain(|p| !namesakes.contains(&p.id));
+    for package in &mut metadata.packages {
+        package.dependencies.retain(|d| d.name.replace('-', "_") != name);
+    }
+    Ok(())
 }
 
 /// The crates the library of `node` can name, each with the name it writes, as `::name`: not the ones only its tests have, nor one
@@ -306,6 +340,52 @@ fn utf8(path: &Path) -> Result<Utf8PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// UniFFI's loader goes by name: it sees the app, and no other crate named like it.
+    #[test]
+    fn a_dependency_with_the_apps_name_is_left_out() {
+        let package = |id: &str, name: &str, dependencies: &[&str]| {
+            let dependencies: Vec<_> = dependencies
+                .iter()
+                .map(|d| serde_json::json!({ "name": d, "req": "*", "kind": null, "optional": false, "uses_default_features": true, "features": [] }))
+                .collect();
+            serde_json::json!({
+                "id": id, "name": name, "version": "0.1.0", "dependencies": dependencies, "targets": [], "features": {},
+                "manifest_path": format!("/{id}/Cargo.toml"),
+            })
+        };
+        // Each package depends on the ones after its ID here.
+        let left = |packages: Vec<serde_json::Value>, edges: &[(&str, &[&str])]| {
+            let nodes: Vec<_> = edges
+                .iter()
+                .map(|(id, on)| {
+                    let deps: Vec<_> = on.iter().map(|d| serde_json::json!({ "name": d, "pkg": d, "dep_kinds": [{ "kind": null, "target": null }] })).collect();
+                    serde_json::json!({ "id": id, "deps": deps, "dependencies": on, "features": [] })
+                })
+                .collect();
+            let mut metadata: cargo_metadata::Metadata = serde_json::from_value(serde_json::json!({
+                "packages": packages, "workspace_members": [], "workspace_root": "/", "target_directory": "/target", "version": 1,
+                "resolve": { "nodes": nodes, "root": null },
+            }))
+            .unwrap();
+            drop_namesakes(&mut metadata, "app")?;
+            Ok::<_, String>(metadata.packages.iter().map(|p| (p.id.repr.clone(), p.dependencies.len())).collect::<Vec<_>>())
+        };
+        let kept = |id: &str, dependencies: usize| (id.to_owned(), dependencies);
+        let app = package("app", "once-cell", &["uniffi"]);
+        let uniffi = package("uniffi", "uniffi", &["once_cell", "serde"]);
+        let packages = vec![package("other", "once_cell", &[]), app.clone(), uniffi];
+        assert_eq!(left(packages, &[("app", &["uniffi"]), ("uniffi", &["other"]), ("other", &[])]).unwrap(), [kept("app", 1), kept("uniffi", 1)]);
+        // Its own bindings, and another's that only it depends on.
+        let core = package("core", "once-cell", &["uniffi"]);
+        let error = left(vec![app.clone(), core], &[("app", &["core"]), ("core", &[])]).unwrap_err();
+        assert!(error.contains("/core/Cargo.toml") && error.contains("rename"), "{error}");
+        let (between, links) = (package("between", "once-cell", &["links"]), package("links", "links", &["uniffi"]));
+        let packages = vec![app, between, links];
+        let error = left(packages.clone(), &[("app", &["between"]), ("between", &["links"]), ("links", &[])]).unwrap_err();
+        assert!(error.contains("/links/Cargo.toml"), "{error}");
+        assert!(left(packages, &[("app", &["between", "links"]), ("between", &["links"]), ("links", &[])]).is_ok());
+    }
 
     fn sections(toml: &str) -> std::collections::BTreeMap<String, toml::Table> {
         toml.parse::<toml::Table>().unwrap().into_iter().map(|(k, v)| (k, v.as_table().unwrap().clone())).collect()

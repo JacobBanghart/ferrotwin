@@ -11,6 +11,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 ### Fixed
 
 - ferrotwin-contacts: an Android app without the `address-book` feature no longer has the Kotlin that reads the address book, as on iOS (#7). A capability's `android-features.<feature>` takes `kotlin = true`: its `android/kotlin-<feature>/` is compiled only with the feature, and `android/kotlin-no-<feature>/` only without.
+- An app whose package has the name of one of its dependencies builds: `ferrotwin new plain` made one that didn't ("specification `plain` is ambiguous"), as UniFFI depends on a `plain`.
 
 ## [0.6.1] - 2026-12-27
 
