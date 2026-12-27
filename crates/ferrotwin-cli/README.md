@@ -4,7 +4,7 @@ The `ferrotwin` command: builds an app written in Rust with [ferrotwin](https://
 into an Android app and an iOS app.
 
 ```sh
-cargo install --locked ferrotwin-cli --version =0.6.0
+cargo install --locked ferrotwin-cli --version =0.6.1
 ferrotwin new places --id com.yourname.places && cd places
 ferrotwin doctor
 ferrotwin run android        # or, on a Mac: ferrotwin run ios

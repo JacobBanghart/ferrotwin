@@ -7,7 +7,7 @@ Kotlin and Swift, tasks, and GPU canvases (the `canvas` feature).
 
 ```toml
 [dependencies]
-ferrotwin = "=0.6.0"     # exactly the release of the ferrotwin CLI you build with
+ferrotwin = "=0.6.1"     # exactly the release of the ferrotwin CLI you build with
 ```
 
 The `ferrotwin` CLI (`cargo install --locked ferrotwin-cli`) generates and builds the Android and

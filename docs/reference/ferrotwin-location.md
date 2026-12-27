@@ -9,7 +9,7 @@ docs/contributing/capabilities/location.md).
 
 ```toml
 # Cargo.toml
-ferrotwin-location = "=0.6.0"
+ferrotwin-location = "=0.6.1"
 ```
 
 ```toml

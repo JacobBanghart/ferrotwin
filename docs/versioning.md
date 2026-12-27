@@ -13,9 +13,9 @@ crates depend on each other:
 
 ```toml
 [dependencies]
-ferrotwin = "=0.6.0"
+ferrotwin = "=0.6.1"
 # Each capability of the same release:
-ferrotwin-links = "=0.6.0"
+ferrotwin-links = "=0.6.1"
 # ferrotwin's UniFFI, exactly (one library, one set of bindings): `ferrotwin doctor` prints it.
 uniffi = "=0.33.0"
 ```
@@ -23,20 +23,20 @@ uniffi = "=0.33.0"
 and installs the CLI of that release:
 
 ```sh
-cargo install --locked ferrotwin-cli --version =0.6.0
+cargo install --locked ferrotwin-cli --version =0.6.1
 ```
 
 The `=` keeps `cargo update` from moving one crate to the next patch release without the others
-and the CLI. `ferrotwin doctor` says which release the app has (`ferrotwin 0.6.0: the app asks for
-version =0.6.0`).
+and the CLI. `ferrotwin doctor` says which release the app has (`ferrotwin 0.6.1: the app asks for
+version =0.6.1`).
 
 Releases before 0.6.0 are git tags only, and any release can be taken from its tag instead:
 
 ```toml
-ferrotwin = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.6.0" }
+ferrotwin = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.6.1" }
 ```
 
-with `cargo install --locked --git https://github.com/JacobBanghart/ferrotwin --tag v0.6.0
+with `cargo install --locked --git https://github.com/JacobBanghart/ferrotwin --tag v0.6.1
 ferrotwin-cli`. Cargo.lock records the tag's commit. A `branch =` or `rev =` pin works too, but
 only a release has a changelog section; `ferrotwin doctor` fails when a tag's crates carry another
 version. A ferrotwin checkout as a path dependency (what the examples in this repository do) is

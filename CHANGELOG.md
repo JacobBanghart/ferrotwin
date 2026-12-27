@@ -8,6 +8,8 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
 ### Added
 
 - **ferrotwin-auth-apple**: sign in with Apple from Rust, on iOS: the system's sheet (`sign_in`), Apple's own button for a screen (`Native("TwinAppleButton", tap: …)`), and whether the person has since taken it back (`state`, `on_revoked`). The entitlement comes with the crate. Android has no Sign in with Apple: `Unavailable`, and no button (docs/reference/ferrotwin-auth-apple.md, #69). Not tried yet: a sign-in that succeeds, which needs an Apple Account on the device.

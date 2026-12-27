@@ -19,8 +19,8 @@ emulator: in front, in the background, at a cold start, and tapped (data in the 
 
 ```toml
 # Cargo.toml: ferrotwin-notifications has the permission and Android's channels.
-ferrotwin-push = "=0.6.0"
-ferrotwin-notifications = "=0.6.0"
+ferrotwin-push = "=0.6.1"
+ferrotwin-notifications = "=0.6.1"
 ```
 
 ```toml
@@ -58,7 +58,7 @@ of several packages in the app, and Google sees every message.
 
 ```toml
 # Cargo.toml
-ferrotwin-push = { version = "=0.6.0", features = ["ios-fcm"] }
+ferrotwin-push = { version = "=0.6.1", features = ["ios-fcm"] }
 ```
 
 ```toml

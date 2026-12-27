@@ -286,7 +286,7 @@ enum TwinPush {
 
 ```toml
 # the app's Cargo.toml
-ferrotwin-haptics = "=0.6.0"
+ferrotwin-haptics = "=0.6.1"
 ```
 
 ```rust

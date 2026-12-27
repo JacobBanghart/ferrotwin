@@ -13,7 +13,7 @@ platforms takes it under `[target.'cfg(not(target_os = "ios"))'.dependencies]` a
 
 ```toml
 # Cargo.toml
-ferrotwin-accessibility = "=0.6.0"
+ferrotwin-accessibility = "=0.6.1"
 
 # ferrotwin.toml (the first three required)
 [accessibility]

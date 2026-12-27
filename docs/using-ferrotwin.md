@@ -32,8 +32,8 @@ This section is what's in it, by hand.
 Pick a release from [CHANGELOG.md](../CHANGELOG.md). The CLI and the crates must be the same one:
 
 ```sh
-cargo install --locked ferrotwin-cli --version =0.6.0
-ferrotwin --version                # ferrotwin 0.6.0
+cargo install --locked ferrotwin-cli --version =0.6.1
+ferrotwin --version                # ferrotwin 0.6.1
 ```
 
 (Or from git, any release or commit: [versioning.md](versioning.md#pinning-an-app-to-a-release).)
@@ -58,7 +58,7 @@ crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
 # Exactly the CLI's release: the crates and the CLI move together (versioning.md).
-ferrotwin = "=0.6.0"
+ferrotwin = "=0.6.1"
 # On ferrotwin's UniFFI minor version: one library, one set of bindings (ferrotwin doctor fails on two).
 uniffi = "=0.33.0"
 ```
@@ -405,7 +405,7 @@ release as ferrotwin, and call its Rust API; the CLI puts its Android and iOS si
 entitlements into the generated projects.
 
 ```toml
-ferrotwin-notifications = "=0.6.0"
+ferrotwin-notifications = "=0.6.1"
 ```
 
 | Crate | What | ferrotwin.toml |
@@ -452,7 +452,7 @@ them only there:
 
 ```toml
 [target.'cfg(not(target_os = "ios"))'.dependencies]
-ferrotwin-apps = "=0.6.0"
+ferrotwin-apps = "=0.6.1"
 ```
 
 ```rust

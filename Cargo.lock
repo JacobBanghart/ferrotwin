@@ -651,7 +651,7 @@ dependencies = [
 
 [[package]]
 name = "biglist"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "jni-sys 0.4.1",
@@ -865,7 +865,7 @@ dependencies = [
 
 [[package]]
 name = "capabilities"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "ferrotwin-apps",
@@ -1443,7 +1443,7 @@ checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 
 [[package]]
 name = "driver"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "ferrotwin-accessibility",
@@ -1673,7 +1673,7 @@ dependencies = [
 
 [[package]]
 name = "feed"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "ferrotwin-http",
@@ -1683,7 +1683,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "android_logger",
  "async-channel",
@@ -1704,7 +1704,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-accessibility"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1713,14 +1713,14 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-apps"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "uniffi",
 ]
 
 [[package]]
 name = "ferrotwin-assistant"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1729,7 +1729,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-auth"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "base64",
  "ferrotwin",
@@ -1743,7 +1743,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-auth-apple"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1753,7 +1753,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-auth-google"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "base64",
  "ferrotwin",
@@ -1766,7 +1766,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-background"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "log",
  "uniffi",
@@ -1774,7 +1774,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-biometrics"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1783,7 +1783,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-cli"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "camino",
  "cargo_metadata 0.23.1",
@@ -1804,7 +1804,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-contacts"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1813,7 +1813,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-dsl"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "heck 0.5.0",
  "naga 30.0.1",
@@ -1827,7 +1827,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-haptics"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "log",
  "uniffi",
@@ -1835,7 +1835,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-http"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "jni",
  "log",
@@ -1850,7 +1850,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-installer"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1859,7 +1859,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-links"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1868,7 +1868,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-location"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1877,14 +1877,14 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-macros"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin-dsl",
 ]
 
 [[package]]
 name = "ferrotwin-microphone"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1893,7 +1893,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-notification-listener"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1902,7 +1902,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-notifications"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1911,7 +1911,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-photos"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1920,7 +1920,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-posthog"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "log",
  "serde_json",
@@ -1929,7 +1929,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-push"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "ferrotwin-notifications",
@@ -1939,14 +1939,14 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-secure"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "uniffi",
 ]
 
 [[package]]
 name = "ferrotwin-share"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1955,7 +1955,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-sms"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1964,7 +1964,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-speech"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1973,7 +1973,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-web"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "log",
@@ -1982,7 +1982,7 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-whisper"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "log",
  "whisper-rs",
@@ -2264,7 +2264,7 @@ dependencies = [
 
 [[package]]
 name = "gallery"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "uniffi",
@@ -3832,7 +3832,7 @@ dependencies = [
 
 [[package]]
 name = "navigation"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "uniffi",
@@ -3889,7 +3889,7 @@ checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
 
 [[package]]
 name = "notes"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "ferrotwin-contacts",
@@ -6524,7 +6524,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "voice"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ferrotwin",
  "ferrotwin-contacts",

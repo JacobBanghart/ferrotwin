@@ -13,7 +13,7 @@ alert at a set time is ferrotwin-notifications'.
 
 ```toml
 # Cargo.toml
-ferrotwin-background = "=0.6.0"
+ferrotwin-background = "=0.6.1"
 ```
 
 ```toml

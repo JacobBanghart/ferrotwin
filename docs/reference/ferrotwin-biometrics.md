@@ -11,7 +11,7 @@ holding it. A value that must be unreadable to anyone else has to be encrypted t
 
 ```toml
 # Cargo.toml
-ferrotwin-biometrics = "=0.6.0"
+ferrotwin-biometrics = "=0.6.1"
 ```
 
 ```toml

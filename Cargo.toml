@@ -9,19 +9,19 @@ type_complexity = "allow"
 
 [workspace.package]
 edition = "2024"
-version = "0.6.0"
+version = "0.6.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/JacobBanghart/ferrotwin"
 homepage = "https://jacobbanghart.github.io/ferrotwin/"
 
 [workspace.dependencies]
-ferrotwin = { path = "crates/ferrotwin", version = "=0.6.0" }
-ferrotwin-dsl = { path = "crates/ferrotwin-dsl", version = "=0.6.0" }
-ferrotwin-macros = { path = "crates/ferrotwin-macros", version = "=0.6.0" }
-ferrotwin-auth = { path = "crates/ferrotwin-auth", version = "=0.6.0" }
-ferrotwin-http = { path = "crates/ferrotwin-http", version = "=0.6.0" }
-ferrotwin-links = { path = "crates/ferrotwin-links", version = "=0.6.0" }
-ferrotwin-notifications = { path = "crates/ferrotwin-notifications", version = "=0.6.0" }
+ferrotwin = { path = "crates/ferrotwin", version = "=0.6.1" }
+ferrotwin-dsl = { path = "crates/ferrotwin-dsl", version = "=0.6.1" }
+ferrotwin-macros = { path = "crates/ferrotwin-macros", version = "=0.6.1" }
+ferrotwin-auth = { path = "crates/ferrotwin-auth", version = "=0.6.1" }
+ferrotwin-http = { path = "crates/ferrotwin-http", version = "=0.6.1" }
+ferrotwin-links = { path = "crates/ferrotwin-links", version = "=0.6.1" }
+ferrotwin-notifications = { path = "crates/ferrotwin-notifications", version = "=0.6.1" }
 naga = { version = "30.0.1", features = ["wgsl-in"] }
 proc-macro2 = "1"
 quote = "1"

@@ -12,8 +12,8 @@ For Apple there's [ferrotwin-auth-apple](ferrotwin-auth-apple.md), with iOS's.
 
 ```toml
 # Cargo.toml: ferrotwin-http sends the token requests.
-ferrotwin-auth = "=0.6.0"
-ferrotwin-http = "=0.6.0"
+ferrotwin-auth = "=0.6.1"
+ferrotwin-http = "=0.6.1"
 ```
 
 ```toml

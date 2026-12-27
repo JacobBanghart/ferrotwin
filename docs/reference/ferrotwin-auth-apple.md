@@ -14,7 +14,7 @@ device. What was tried is a simulator without one: the button, iOS asking for an
 
 ```toml
 # Cargo.toml
-ferrotwin-auth-apple = "=0.6.0"
+ferrotwin-auth-apple = "=0.6.1"
 ```
 
 Nothing goes in ferrotwin.toml. The build gives the app the entitlement

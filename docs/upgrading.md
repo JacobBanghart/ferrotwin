@@ -10,9 +10,9 @@ stops when they differ: another version, or another checkout for a path dependen
 
 1. Read the release's section in CHANGELOG.md (**Breaking** says what the app changes;
    docs/versioning.md what counts). Move every ferrotwin crate in the app's Cargo.toml to the new
-   release (`ferrotwin = "=0.6.0"`; from git, `tag = "v0.6.0"`), and install the CLI of the same
-   release (`cargo install --locked ferrotwin-cli --version =0.6.0`; from git, `cargo install
-   --locked --git https://github.com/JacobBanghart/ferrotwin --tag v0.6.0 ferrotwin-cli`), or
+   release (`ferrotwin = "=0.6.1"`; from git, `tag = "v0.6.1"`), and install the CLI of the same
+   release (`cargo install --locked ferrotwin-cli --version =0.6.1`; from git, `cargo install
+   --locked --git https://github.com/JacobBanghart/ferrotwin --tag v0.6.1 ferrotwin-cli`), or
    `cargo run -p ferrotwin-cli` in the checkout an app takes by path.
 2. `ferrotwin doctor --app <dir>`: the versions match, the tools are there, and what the generated
    projects are pinned to (AGP, Gradle, Kotlin, Compose BOM, compileSdk/targetSdk, the iOS

@@ -15,9 +15,9 @@ tried is a made-up client: Google's own error page on iOS, the account sheet on 
 
 ```toml
 # Cargo.toml: iOS's way is ferrotwin-auth's, whose requests ferrotwin-http sends.
-ferrotwin-auth = "=0.6.0"
-ferrotwin-auth-google = "=0.6.0"
-ferrotwin-http = "=0.6.0"
+ferrotwin-auth = "=0.6.1"
+ferrotwin-auth-google = "=0.6.1"
+ferrotwin-http = "=0.6.1"
 ```
 
 ```toml
@@ -114,7 +114,7 @@ by way of ferrotwin-auth. That crate and its `redirect-scheme` stay as they are 
 
 ```toml
 # Cargo.toml
-ferrotwin-auth-google = { version = "=0.6.0", features = ["ios-sdk"] }
+ferrotwin-auth-google = { version = "=0.6.1", features = ["ios-sdk"] }
 ```
 
 ```toml

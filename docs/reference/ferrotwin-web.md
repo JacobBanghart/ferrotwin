@@ -16,7 +16,7 @@ Use the browser unless the page has to sit inside the screen or talk to the app.
 
 ```toml
 # Cargo.toml
-ferrotwin-web = "=0.6.0"
+ferrotwin-web = "=0.6.1"
 ```
 
 No ferrotwin.toml keys. The crate's Android manifest declares `INTERNET` (the web view loads pages

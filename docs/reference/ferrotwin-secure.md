@@ -8,7 +8,7 @@ over files in `noBackupFilesDir`. Gone when the app is uninstalled, on both.
 
 ```toml
 # Cargo.toml
-ferrotwin-secure = "=0.6.0"
+ferrotwin-secure = "=0.6.1"
 ```
 
 No ferrotwin.toml keys, no permission, no entitlement, no Info.plist key. iOS's Keychain is the

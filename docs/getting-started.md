@@ -17,12 +17,12 @@ which is locked over SSH; it needs a Terminal on the Mac (step 10).
 the newest release in [CHANGELOG.md](../CHANGELOG.md), from crates.io:
 
 ```sh
-cargo install --locked ferrotwin-cli --version =0.6.0
+cargo install --locked ferrotwin-cli --version =0.6.1
 ferrotwin --version
 ```
 
 The CLI and the ferrotwin your app depends on must be the same release. `ferrotwin new` pins the app
-to the CLI's own release (`ferrotwin = "=0.6.0"`), and `ferrotwin doctor` and every build check that
+to the CLI's own release (`ferrotwin = "=0.6.1"`), and `ferrotwin doctor` and every build check that
 they match. To work from a commit instead, install the CLI from git
 ([versioning.md](versioning.md#pinning-an-app-to-a-release)); `ferrotwin new` then pins that commit.
 
@@ -263,7 +263,7 @@ The app's `Cargo.toml` already has a line for `ferrotwin-links`, commented out, 
 as ferrotwin. Uncomment it:
 
 ```toml
-ferrotwin-links = "=0.6.0"
+ferrotwin-links = "=0.6.1"
 ```
 
 Detail gets a button that shows the place on a map. Add a field to `Detail`:
