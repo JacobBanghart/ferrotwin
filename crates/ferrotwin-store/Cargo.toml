@@ -1,0 +1,28 @@
+[package]
+name = "ferrotwin-store"
+description = "In-app purchases and subscriptions: StoreKit 2 on iOS, Google Play Billing on Android"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+log = "0.4"
+# ferrotwin::task::on_main: answers and purchases reach the app on the UI thread, outside any action.
+ferrotwin.workspace = true
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "store"
+android-namespace = "dev.ferrotwin.store"
+android-install = "dev.ferrotwin.store.TwinStore.install"
+# Its manifest declares com.android.vending.BILLING, which nobody is asked for. Play refuses an
+# update built with an old major version, on a yearly schedule:
+# https://developer.android.com/google/play/billing/deprecation-faq
+android-dependencies = ["com.android.billingclient:billing:9.2.1"]
+ios-install = "TwinStore.install"
+ios-frameworks = ["StoreKit"]
+
+[lints]
+workspace = true

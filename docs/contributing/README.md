@@ -31,7 +31,7 @@ posthog). These pages are for building the next ones without having to ask how.
 | Background work | [background-work.md](capabilities/background-work.md) | M | **Done** (Android run on the emulator; iOS checked by swift-check-linux, not yet on a device): ferrotwin-background (#22) |
 | Remote push | [remote-push.md](capabilities/remote-push.md) | L | **Done** (messages faked on the emulator and the simulator; not yet sent through FCM or APNs): ferrotwin-push (#23) |
 | Maps | [maps.md](capabilities/maps.md) | L | nothing (G4 and ferrotwin-location are done) |
-| In-app purchases | [in-app-purchases.md](capabilities/in-app-purchases.md) | L | store accounts; the app's server (G8 is done) |
+| In-app purchases | [in-app-purchases.md](capabilities/in-app-purchases.md) | L | **Done** (bought from Xcode's StoreKit Testing; nothing yet from Google Play): ferrotwin-store (#25) |
 
 S is a few days of work, M a week or two, L several weeks, for someone new to ferrotwin, including
 the example, flows and docs.
@@ -54,7 +54,7 @@ need, then what waits on CLI work or accounts.
 8. **Remote push**: the most-asked-for of the large ones. Done (#23).
 9. **Maps**, with ferrotwin-location for the user's dot.
 10. **In-app purchases**, last: the most account setup, and Android can't be tested without a Play
-    Console track.
+    Console track. Done (#25).
 
 **CLI groundwork.** G1–G4, G6 and G8 are done (#26–#31), and G7 (a `FragmentActivity`) turned out
 not to be needed. G5 is left (native arguments with values back), which the controller pattern avoids (capabilities.md, "What the CLI can't express yet").

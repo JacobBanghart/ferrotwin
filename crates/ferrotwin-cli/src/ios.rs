@@ -808,7 +808,7 @@ fn xcodebuild_args(product: &str, release: bool, perf: bool) -> Vec<String> {
 }
 
 /// The folder beside project.yml that holds the app's StoreKit configuration.
-const STOREKIT_DIR: &str = "StoreKit";
+pub(crate) const STOREKIT_DIR: &str = "StoreKit";
 
 /// ferrotwin.toml `[store] storekit-config` (`store`, its section): Xcode's StoreKit Testing file
 /// (a `.storekit`, relative to the app crate `dir`), copied beside project.yml for the run action to

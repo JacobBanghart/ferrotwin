@@ -8,10 +8,19 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ## [Unreleased]
 
+### Added
+
+- **ferrotwin-store**: in-app purchases from Rust, through StoreKit 2 on iOS and Google Play Billing (9.2.1) on Android, with no Kotlin or Swift in the app: `start(products, on_purchase)`, `products` with the store's prices, `purchase`, `finish`, `entitlements` and `restore`, for consumables, what's kept, and subscriptions. Every payment reaches the app once in a launch, and again in the next until it's finished: one made while the app was killed, a pending one that's paid later, a renewal on iOS (docs/reference/ferrotwin-store.md, #25). Not tried yet: a purchase from Google Play, which needs a Play Console account; iOS's were made in the simulator's App Store.
+- `[store] storekit-config` in ferrotwin.toml names a StoreKit configuration file: `ferrotwin run ios` has the simulator's App Store sell its products, with no account and no charge (docs/using-ferrotwin.md, "StoreKit Testing").
+
 ### Fixed
 
 - ferrotwin-contacts: an Android app without the `address-book` feature no longer has the Kotlin that reads the address book, as on iOS (#7). A capability's `android-features.<feature>` takes `kotlin = true`: its `android/kotlin-<feature>/` is compiled only with the feature, and `android/kotlin-no-<feature>/` only without.
 - An app whose package has the name of one of its dependencies builds: `ferrotwin new plain` made one that didn't ("specification `plain` is ambiguous"), as UniFFI depends on a `plain`.
+
+### Maintainers
+
+- `scripts/ios-flows` puts an app's `[store] storekit-config` in the simulator's App Store too, so a flow can buy: `examples/capabilities/flows/shop.yaml`.
 
 ## [0.6.1] - 2026-12-27
 

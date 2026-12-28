@@ -1,5 +1,15 @@
 # In-app purchases: `ferrotwin-store`
 
+**Built** as ferrotwin-store (#25); docs/reference/ferrotwin-store.md is what it does. Where it
+differs from this spec: `start(products, on_purchase)` takes the app's products once, in place of
+`on_purchase` alone and `products(queries)`: a purchase that comes back at launch, before anything was
+queried, still has its kind, without which Google's can't be finished. `Pending` is an error and not a
+purchase's state, so an app can't deliver what isn't paid; there's no `StorePurchaseState`.
+`Failed` says when `start` wasn't called. Rust drops a purchase the app has had in this process, and
+gives a new one to the sheet that's up for its product. The Android adapter also asks for unfinished
+purchases each time the app comes to the front, as Google recommends. On Android the base plan is sold,
+not the first offer, so that the price shown is the one paid.
+
 **Size:** L. **Depends on:** G8 (StoreKit testing, built); a server of the app's own for verification (not ferrotwin's);
 a StoreKit configuration in the generated scheme, and signing (`[ios]`); store accounts
 for anything beyond the fake and Xcode's StoreKit testing. **Last in the suggested order:** the
@@ -214,13 +224,14 @@ and its deadline)
 
 ## Acceptance criteria
 
-- [ ] Products, purchase (consumable, non-consumable, subscription), finish and restore work in
+- [x] Products, purchase (consumable, non-consumable, subscription), finish and restore work in
       Xcode's StoreKit Testing on the simulator, with a Maestro flow.
 - [ ] The same on Android against an internal testing track (manual; listed in the PR).
-- [ ] An unfinished purchase comes back through `on_purchase` after a relaunch, on both.
+- [ ] An unfinished purchase comes back through `on_purchase` after a relaunch, on both. (iOS: yes,
+      in the flow. Android: needs Play.)
 - [ ] Pending purchases: iOS's Ask to Buy in StoreKit Testing → `Pending`, then an update when
       approved.
 - [ ] `Denied`, `Cancelled`, `AlreadyOwned` reached and shown.
-- [ ] The reference page covers server verification, store policies (linked), and the test setup
+- [x] The reference page covers server verification, store policies (linked), and the test setup
       for both stores.
-- [ ] Unit tests, example, flow, CHANGELOG per the definition of done.
+- [x] Unit tests, example, flow, CHANGELOG per the definition of done.

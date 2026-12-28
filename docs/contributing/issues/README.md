@@ -23,7 +23,7 @@ spec, what blocks it, and an acceptance checklist taken from the spec.
 | [maps.md](maps.md) | L | capability, needs decision, blocked | G4; the SDK decision |
 | [g7-fragment-activity.md](g7-fragment-activity.md) (not needed) | S | cli | nothing |
 | [g8-storekit-configuration.md](g8-storekit-configuration.md) | S | cli | nothing |
-| [in-app-purchases.md](in-app-purchases.md) | L | capability, blocked | G8; store accounts; the app's server |
+| [in-app-purchases.md](in-app-purchases.md) (done, #25) | L | capability, blocked | G8; store accounts; the app's server |
 | [g5-native-callbacks-with-values.md](g5-native-callbacks-with-values.md) | S–M | cli, needs decision | decision C3; only if the controller pattern isn't enough |
 
 The order is the one [../README.md](../README.md) suggests: small and unblocked first, the CLI

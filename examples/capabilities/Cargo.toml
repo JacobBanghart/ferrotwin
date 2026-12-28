@@ -33,6 +33,7 @@ ferrotwin-posthog = { path = "../../crates/ferrotwin-posthog" }
 ferrotwin-push = { path = "../../crates/ferrotwin-push" }
 ferrotwin-share = { path = "../../crates/ferrotwin-share" }
 ferrotwin-secure = { path = "../../crates/ferrotwin-secure" }
+ferrotwin-store = { path = "../../crates/ferrotwin-store" }
 ferrotwin-web = { path = "../../crates/ferrotwin-web" }
 log = "0.4"
 serde_json = "1"

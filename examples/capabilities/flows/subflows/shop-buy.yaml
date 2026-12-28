@@ -1,0 +1,26 @@
+# Tap BUTTON in the Shop, say yes in the App Store's sheet, and wait for STATUS.
+appId: dev.ferrotwin.capabilities
+---
+- tapOn:
+    id: ${BUTTON}
+- extendedWaitUntil:
+    visible:
+      id: payment-sheet
+    timeout: 60000
+- tapOn:
+    id: footer
+# "You're all set."
+- extendedWaitUntil:
+    visible: OK
+    timeout: 30000
+    optional: true
+- tapOn:
+    text: OK
+    optional: true
+# 2 minutes: StoreKit checks the purchase's signature first, which a simulator that has just been made
+# took over 30 s for, once.
+- extendedWaitUntil:
+    visible:
+      id: shop-status
+      text: ${STATUS}
+    timeout: 120000
