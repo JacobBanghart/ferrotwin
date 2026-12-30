@@ -59,7 +59,7 @@ env:
 jobs:
   rust:
     # Trusted runs on the self-hosted pool, the rest on GitHub-hosted (see the top of this file).
-    runs-on: &runner ${{ github.repository == 'JacobBanghart/ferrotwin' && github.triggering_actor == 'JacobBanghart' && (github.event_name == 'workflow_dispatch' || github.event_name == 'release' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))) && fromJSON('["self-hosted","linux","trusted"]') || 'ubuntu-latest' }}
+    runs-on: &runner ${{ github.repository == 'JacobBanghart/ferrotwin' && github.triggering_actor == 'JacobBanghart' && (github.event_name == 'workflow_dispatch' || github.event_name == 'release' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))) && 'home-md' || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       # Room for target/ and docker's swift image: the image's preinstalled SDKs we don't use.
