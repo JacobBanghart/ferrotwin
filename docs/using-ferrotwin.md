@@ -53,8 +53,8 @@ version = "0.1.0"
 edition = "2024"
 
 [lib]
-# lib: your tests; cdylib: Android; staticlib: iOS.
-crate-type = ["lib", "cdylib", "staticlib"]
+# lib: your tests; cdylib: Android. `ferrotwin build ios` makes iOS's static library itself.
+crate-type = ["lib", "cdylib"]
 
 [dependencies]
 # Exactly the CLI's release: the crates and the CLI move together (versioning.md).

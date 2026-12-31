@@ -5,8 +5,9 @@ edition = "2024"
 publish = false
 
 [lib]
-# lib: the model tests (tests/); cdylib: Android's library; staticlib: iOS's.
-crate-type = ["lib", "cdylib", "staticlib"]
+# lib: the model tests (tests/); cdylib: Android's library.
+# `ferrotwin build ios` makes iOS's static library itself.
+crate-type = ["lib", "cdylib"]
 
 [dependencies]
 __FERROTWIN__

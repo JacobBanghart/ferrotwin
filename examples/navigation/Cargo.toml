@@ -8,7 +8,7 @@ publish = false
 
 [lib]
 name = "navigation"
-crate-type = ["lib", "cdylib", "staticlib"]
+crate-type = ["lib", "cdylib"]
 
 [dependencies]
 ferrotwin.workspace = true

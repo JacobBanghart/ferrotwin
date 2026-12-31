@@ -25,12 +25,20 @@ if ! command -v cargo-semver-checks >/dev/null && ! mise exec -- cargo semver-ch
 fi
 # The crates an app's Rust calls: the runtime and the capabilities. Not ferrotwin-dsl, ferrotwin-macros
 # or ferrotwin-cli (their API is the view language and the command line, not Rust).
-packages=() names=() new=()
+names=() new=()
 for manifest in crates/*/Cargo.toml; do
   name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$manifest" | head -1)
   case "$name" in ferrotwin-dsl | ferrotwin-macros | ferrotwin-cli) continue ;; esac
   # A crate the baseline doesn't have has no API to break.
-  if git cat-file -e "$base:$manifest" 2>/dev/null; then packages+=(-p "$name"); names+=("$name"); else new+=("$name"); fi
+  if git cat-file -e "$base:$manifest" 2>/dev/null; then names+=("$name"); else new+=("$name"); fi
 done
 echo "semver-check: ${names[*]} against $base ($(git rev-parse --short "$base"))${new[*]:+; new since: ${new[*]}}"
-nice -n 10 mise exec -- cargo semver-checks "${packages[@]}" --baseline-rev "$base"
+# One crate at a time: each gets build folders of its own (about 0.75 GB, now and at the baseline)
+# that the next can't use, 20 GB in all. In CI they go as soon as the crate is checked; here they
+# stay, and make the next run fast.
+status=0
+for name in "${names[@]}"; do
+  nice -n 10 mise exec -- cargo semver-checks -p "$name" --baseline-rev "$base" || status=$?
+  [ -z "${CI:-}" ] || rm -rf "$root"/target/semver-checks/local-* "$root"/target/semver-checks/git-*/local-*
+done
+exit "$status"

@@ -18,8 +18,13 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 - ferrotwin-contacts: an Android app without the `address-book` feature no longer has the Kotlin that reads the address book, as on iOS (#7). A capability's `android-features.<feature>` takes `kotlin = true`: its `android/kotlin-<feature>/` is compiled only with the feature, and `android/kotlin-no-<feature>/` only without.
 - An app whose package has the name of one of its dependencies builds: `ferrotwin new plain` made one that didn't ("specification `plain` is ambiguous"), as UniFFI depends on a `plain`.
 
+### Changed
+
+- `ferrotwin new`'s app no longer lists `staticlib` in its `crate-type`: `ferrotwin build ios` makes iOS's library itself, so the entry only had every other build write one more large file. An app that has it can drop it.
+
 ### Maintainers
 
+- Test and dev builds of this repository make no static libraries, and keep debug info to files and lines of its own crates: `target/` is a fraction of its size.
 - `scripts/ios-flows` puts an app's `[store] storekit-config` in the simulator's App Store too, so a flow can buy: `examples/capabilities/flows/shop.yaml`.
 
 ## [0.6.1] - 2026-12-27

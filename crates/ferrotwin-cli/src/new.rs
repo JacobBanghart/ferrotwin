@@ -457,7 +457,7 @@ mod tests {
             let starter = Starter { ferrotwin, ..starter_of("/tmp/my-app", None, None) };
             let manifest: toml::Table = toml::from_str(&file(&starter, "Cargo.toml")).unwrap();
             assert_eq!(manifest["package"]["name"].as_str(), Some("my-app"));
-            assert_eq!(manifest["lib"]["crate-type"].as_array().unwrap().len(), 3);
+            assert_eq!(manifest["lib"]["crate-type"].as_array().unwrap().len(), 2);
             assert!(manifest.contains_key("workspace"));
             let dependencies = manifest["dependencies"].as_table().unwrap().clone();
             assert_eq!(dependencies["uniffi"].as_str(), Some("=0.33.0"));
