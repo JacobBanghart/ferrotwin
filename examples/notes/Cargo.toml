@@ -8,8 +8,9 @@ publish = false
 
 [lib]
 name = "notes"
-# lib: tests and the host build the bindings come from; cdylib: Android; staticlib: iOS.
-crate-type = ["lib", "cdylib", "staticlib"]
+# lib: tests and the host build the bindings come from; cdylib: Android.
+# `ferrotwin build ios` makes iOS's static library itself.
+crate-type = ["lib", "cdylib"]
 
 [dependencies]
 ferrotwin = { workspace = true, features = ["canvas"] }

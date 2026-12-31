@@ -729,7 +729,7 @@ impl Project {
             .iter()
             .find(|t| t.kind.iter().any(|k| k == "cdylib"))
             .map(|t| t.name.replace('-', "_"))
-            .ok_or_else(|| format!("{}: the app crate needs a library with crate-type [\"lib\", \"cdylib\", \"staticlib\"]", manifest.display()))?;
+            .ok_or_else(|| format!("{}: the app crate needs a library with crate-type [\"lib\", \"cdylib\"]", manifest.display()))?;
 
         // Every package the app depends on, directly or not; not its tests' (a dev-dependency
         // on a capability, for its types in a fake, doesn't put it in the app).

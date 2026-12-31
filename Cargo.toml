@@ -33,3 +33,11 @@ wgpu = "30.0.1"
 [profile.release]
 lto = "thin"
 strip = "symbols"
+
+# Tests and dev builds: files and lines of our own crates in backtraces. A debugger's variables were
+# most of target/; CARGO_PROFILE_DEV_DEBUG=full brings them back for a session.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
